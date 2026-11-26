@@ -583,7 +583,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261112c</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261112d</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -778,25 +778,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261112c"></script>
-<script src="./game/core/math.js?v=20261112c"></script>
-<script src="./game/core/rng.js?v=20261112c"></script>
-<script src="./game/core/match-state.js?v=20261112c"></script>
-<script src="./game/entities.js?v=20261112c"></script>
-<script src="./game/render/entities.js?v=20261112c"></script>
-<script src="./game/ai.js?v=20261112c"></script>
-<script src="./game/audio/sfx.js?v=20261112c"></script>
-<script src="./game/session/local-session.js?v=20261112c"></script>
-<script src="./game/ui/hud.js?v=20261112c"></script>
-<script src="./game/input/input.js?v=20261112c"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261112c"></script>
-<script src="./game/net/protocol.js?v=20261112c"></script>
-<script src="./game/net/mqtt.js?v=20261112c"></script>
-<script src="./game/net/transport.js?v=20261112c"></script>
-<script src="./game/net/room.js?v=20261112c"></script>
-<script src="./game/net/snapshot.js?v=20261112c"></script>
-<script src="./game/net/interpolation.js?v=20261112c"></script>
-<script src="./game/ui/lobby.js?v=20261112c"></script>
+<script src="./game/core/constants.js?v=20261112d"></script>
+<script src="./game/core/math.js?v=20261112d"></script>
+<script src="./game/core/rng.js?v=20261112d"></script>
+<script src="./game/core/match-state.js?v=20261112d"></script>
+<script src="./game/core/loop.js?v=20261112d"></script>
+<script src="./game/entities.js?v=20261112d"></script>
+<script src="./game/render/entities.js?v=20261112d"></script>
+<script src="./game/ai.js?v=20261112d"></script>
+<script src="./game/audio/sfx.js?v=20261112d"></script>
+<script src="./game/session/local-session.js?v=20261112d"></script>
+<script src="./game/ui/hud.js?v=20261112d"></script>
+<script src="./game/input/input.js?v=20261112d"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261112d"></script>
+<script src="./game/net/protocol.js?v=20261112d"></script>
+<script src="./game/net/mqtt.js?v=20261112d"></script>
+<script src="./game/net/transport.js?v=20261112d"></script>
+<script src="./game/net/room.js?v=20261112d"></script>
+<script src="./game/net/snapshot.js?v=20261112d"></script>
+<script src="./game/net/interpolation.js?v=20261112d"></script>
+<script src="./game/ui/lobby.js?v=20261112d"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -1971,7 +1972,7 @@ function togglePause(){
     const p = getActivePlayer(); if(p) p.cancelShotCharge();
     ps.classList.add('show'); SFX.ui();
   }
-  else { ps.classList.remove('show'); G.lastTime = performance.now(); SFX.ui(); }
+  else { ps.classList.remove('show'); resetFrameClock(); SFX.ui(); }
   if(G.netMode === 'host'){
     // Drop input/actions queued before the pause so the guest does not fire a
     // stale pass or shot the moment the match resumes.
@@ -1990,7 +1991,7 @@ function applyNetworkPause(paused){
   const ps = document.getElementById('pauseScreen');
   if(!ps) return;
   if(G.paused){ ps.classList.add('show'); }
-  else { ps.classList.remove('show'); G.lastTime = performance.now(); }
+  else { ps.classList.remove('show'); resetFrameClock(); }
 }
 function quitToMenu(){
   if(netRoom){ try { netRoom.close(); } catch(e) {} netRoom = null; }
@@ -3912,6 +3913,47 @@ function processHostPauseActions(){
   return false;
 }
 
+// A frame is split into three parts: the fixed step simulation, the render and
+// the scheduling. The simulation always advances in 1/60 s steps, so a 144 Hz
+// or 240 Hz monitor does exactly the same work as a 60 Hz one. The render is
+// capped near 60 fps for the same reason: the extra frames only cost fill rate
+// and make the authoritative host stutter.
+const SIM_STEP_MS = 1000 / 60;
+const SIM_STEP_SECONDS = SIM_STEP_MS / 1000;
+const RENDER_INTERVAL_MS = 1000 / 60;
+// A small tolerance keeps a 60 Hz display rendering every frame even when the
+// measured interval jitters a little below 16.7 ms.
+const RENDER_THRESHOLD_MS = RENDER_INTERVAL_MS - 1.6;
+const simLoop = window.BLFixedStepLoop
+  ? window.BLFixedStepLoop.createFixedStepLoop({ stepMs: SIM_STEP_MS, maxSteps: 4, maxFrameMs: 250 })
+  : { advance: function(ms){ return Math.min(4, Math.floor(ms / SIM_STEP_MS)); }, reset: function(){} };
+let renderAccumulator = 0;
+let lastRenderNow = 0;
+let renderFrameCount = 0;
+
+function resetFrameClock(){
+  G.lastTime = performance.now();
+  renderAccumulator = 0;
+  lastRenderNow = 0;
+  if(simLoop && simLoop.reset) simLoop.reset();
+}
+
+function updateAdaptiveQuality(now){
+  if(!lastRenderNow){
+    lastRenderNow = now;
+    return;
+  }
+  const interval = now - lastRenderNow;
+  lastRenderNow = now;
+  if(!(interval > 0) || interval > 250) return;
+  G.frameAvg = G.frameAvg ? G.frameAvg * 0.92 + interval * 0.08 : interval;
+  if(G.frameAvg > 24 && !G.lowFx){ G.lowFx = true; G.lowFxTimer = 0; }
+  else if(G.frameAvg < 15 && G.lowFx){
+    G.lowFxTimer = (G.lowFxTimer || 0) + interval / 1000;
+    if(G.lowFxTimer > 3){ G.lowFx = false; G.lowFxTimer = 0; }
+  } else { G.lowFxTimer = 0; }
+}
+
 function animate(now){
   // Keep exactly one requestAnimationFrame chain alive. A slow watchdog below
   // can call animate() when the tab is hidden and the browser pauses rAF, which
@@ -3920,126 +3962,117 @@ function animate(now){
     rafScheduled = true;
     requestAnimationFrame(function(nextNow){ rafScheduled = false; animate(nextNow); });
   }
-  const dt = Math.min(Math.max((now - G.lastTime) / 1000, 0), 0.05); G.lastTime = now;
-  // Adaptive quality: when the machine cannot keep up with the frame rate the
-  // heaviest decorations are dropped so the game stays responsive. A hidden
-  // tab is ignored because its frame rate is throttled by the browser.
-  if(!document.hidden){
-    G.frameAvg = G.frameAvg ? G.frameAvg * 0.92 + dt * 1000 * 0.08 : dt * 1000;
-    if(G.frameAvg > 24 && !G.lowFx){ G.lowFx = true; G.lowFxTimer = 0; }
-    else if(G.frameAvg < 15 && G.lowFx){ G.lowFxTimer = (G.lowFxTimer || 0) + dt; if(G.lowFxTimer > 3){ G.lowFx = false; G.lowFxTimer = 0; } }
-    else { G.lowFxTimer = 0; }
-  }
+  const previousTime = G.lastTime;
+  const elapsed = Math.min(Math.max(now - previousTime, 0), 250);
+  if(now > previousTime) G.lastTime = now;
+  const steps = simLoop.advance(elapsed);
   if(G.gameRunning){
-    // === PAUSE: skip all updates, just render ===
-    if(G.paused){
-      // A guest can still ask to resume while the host is paused. Only pause
-      // actions are honoured here; any stale movement/action input is dropped.
-      processHostPauseActions();
-      ctx.save();
-      if(GAME_SCALE !== 1.0){
-        ctx.scale(GAME_SCALE, GAME_SCALE);
-        ctx.translate(-(W * (1/GAME_SCALE - 1) / 2), -(H * (1/GAME_SCALE - 1) / 2));
-      }
-      drawField(); drawParticles();
-      drawPowerups();
-      drawHioriSnowfields();
-      drawKuronaBlackHoles();
-      drawKarasuCrow();
-      drawBarouLionAura();
-      for(let i = 0; i < G.players.length; i++){ drawPlayer(G.players[i]); } drawBall(G.ball); drawNagiSkull();
-      ctx.restore();
-      return;
+    for(let i = 0; i < steps; i++){
+      simulate(SIM_STEP_SECONDS);
+      // A pause request handled in this batch must stop the remaining steps.
+      if(G.paused) break;
     }
-    // === GOAL REPLAY MODE (host/local only) ===
-    // The guest receives the host's replay positions through normal snapshots
-    // and renders them in the guest branch below. It must not run the replay
-    // player (it has no local replay frames).
-    if(G.replayMode && G.netMode !== 'guest'){
-      updateGoalReplay(dt);
-      updateParticles(dt);
-      updateHioriSnowfields(dt);
-      updateKuronaBlackHoles(dt);
-      updateKarasuCrow(dt);
-      updateBarouLionAura(dt);
-      updateReplayCamera();
-      if(G.netMode === 'host') sendHostSnapshot(dt);
-      ctx.save();
-      if(GAME_SCALE !== 1.0){
-        ctx.scale(GAME_SCALE, GAME_SCALE);
-        ctx.translate(-(W * (1/GAME_SCALE - 1) / 2), -(H * (1/GAME_SCALE - 1) / 2));
-      }
-      if(G.cameraShake > 0) G.cameraShake *= 0.9;
-      if(G.cameraShake > 0){ ctx.translate((Math.random()-0.5)*G.cameraShake, (Math.random()-0.5)*G.cameraShake); }
-      drawField(); drawParticles();
-      drawHioriSnowfields();
-      drawKuronaBlackHoles();
-      drawKarasuCrow();
-      drawBarouLionAura();
-      for(let i = 0; i < G.players.length; i++){ drawPlayer(G.players[i]); } drawBall(G.ball); drawNagiSkull();
-      ctx.restore();
-      return;
-    }
-    if(G.netMode === 'guest'){
-      // The guest never simulates. It samples the snapshot buffer with a
-      // short delay so movement is interpolated instead of stepping at 15 Hz.
-      applyLatestSnapshot(now);
-      syncReplayBanner();
-      syncGoalOverlay();
-      if(G.replayMode) updateReplayCamera(); else updateCamera();
-      updateScoreUI(); updateTimerUI(); updateHeroPanel(getActivePlayer());
-      updateCooldownUI(); updateShotChargeUI(); updatePosIndicator(); updateBallOwnerTag();
-      updatePossessionBar();
-      sendGuestInput(dt);
-      if(!animate._mmFrame) animate._mmFrame = 0; if(++animate._mmFrame % 3 === 0) drawMinimap();
-    } else {
-      if(!G.goalCelebrating){ G.timeLeft -= dt; if(G.timeLeft <= 0){ G.timeLeft = 0; endGame(); } updateTimerUI(); }
-      updateHumanPlayer(dt);
-      if(G.netMode === 'host') updateRemotePlayer(dt);
-      // The tactical context (team shape, ball path prediction, roles) is
-      // rebuilt at 30 Hz because it is deterministic and slightly stale
-      // information is harmless. The per-player AI keeps running every frame
-      // so the chance based decisions (shots, abilities) stay identical.
-      G.tacticsTick = (G.tacticsTick || 0) + dt;
-      if(G.tacticsTick >= TACTICS_TICK_INTERVAL){
-        updateTeamTactics(G.tacticsTick);
-        G.tacticsTick = 0;
-      }
-      for(const p of G.players) updateAI(p, dt);
-      for(const p of G.players) p.update(dt);
-      G.ball.update(dt); updateParticles(dt); updateHioriSnowfields(dt); updateKuronaBlackHoles(dt); updateKarasuCrow(dt); updateBarouLionAura(dt); updateCamera();
-      // === SHIDOU ANIMATION TIMER ===
-      if(G.shidouAnimActive){
-        G.shidouAnimTimer -= dt;
-        if(G.shidouAnimTimer <= 0) G.shidouAnimActive = false;
-      }
-      checkAikuIntercept();
-      checkDefensiveAbilities();
-      // === POWER-UPS ===
-      G.powerupSpawnTimer -= dt;
-      if(G.powerupSpawnTimer <= 0 && G.powerups.length < 3 && !G.goalCelebrating){
-        spawnPowerup();
-        G.powerupSpawnTimer = 10 + Math.random() * 8;
-      }
-      for(const pu of G.powerups) pu.life -= dt;
-      checkPowerupPickups();
-      updatePowerupHud();
-      // === COMBOS ===
-      updateCombos(dt);
-      // Record replay frame (for goal replay)
-      recordReplayFrame();
-      // Track possession time
-      if(G.ball.owner && !G.goalCelebrating){
-        if(G.ball.owner.team === 'blue') G.stats.possBlueTime += dt; else G.stats.possRedTime += dt;
-      }
-      updatePossessionBar();
-      if(G.cameraShake > 0) G.cameraShake *= 0.9; if(G.cameraShake < 0.1) G.cameraShake = 0;
-      updateCooldownUI(); updateShotChargeUI(); updatePosIndicator(); updateBallOwnerTag();
-      if(!animate._mmFrame) animate._mmFrame = 0; if(++animate._mmFrame % 3 === 0) drawMinimap();
-      if(G.goalCelebrating){ G.goalTimer -= dt; if(G.goalTimer <= 0){ G.goalCelebrating = false; resetPositions(); } }
-      if(G.recentSave.timer > 0){ G.recentSave.timer -= dt; if(G.recentSave.timer <= 0) G.recentSave.team = null; }
-      if(G.netMode === 'host') sendHostSnapshot(dt);
-    }
+  }
+  // Hidden tabs do not paint, so rendering there is wasted work. The host
+  // still simulates and sends snapshots thanks to the watchdog.
+  if(document.hidden) return;
+  renderAccumulator += elapsed;
+  if(renderAccumulator < RENDER_THRESHOLD_MS) return;
+  renderAccumulator -= RENDER_INTERVAL_MS;
+  if(renderAccumulator < 0) renderAccumulator = 0;
+  if(renderAccumulator > RENDER_INTERVAL_MS) renderAccumulator = RENDER_INTERVAL_MS;
+  renderFrame(now);
+  updateAdaptiveQuality(now);
+}
+
+function simulate(dt){
+  if(!G.gameRunning) return;
+  // === PAUSE ===
+  if(G.paused){
+    // A guest can still ask to resume while the host is paused. Only pause
+    // actions are honoured here; stale movement/action input is dropped.
+    processHostPauseActions();
+    return;
+  }
+  // === GOAL REPLAY MODE (host/local only) ===
+  // The guest receives the host's replay positions through normal snapshots
+  // and renders them in the guest branch below. It must not run the replay
+  // player (it has no local replay frames).
+  if(G.replayMode && G.netMode !== 'guest'){
+    updateGoalReplay(dt);
+    updateParticles(dt);
+    updateHioriSnowfields(dt);
+    updateKuronaBlackHoles(dt);
+    updateKarasuCrow(dt);
+    updateBarouLionAura(dt);
+    updateReplayCamera();
+    if(G.netMode === 'host') sendHostSnapshot(dt);
+    return;
+  }
+  if(G.netMode === 'guest'){
+    // The guest never simulates. It only sends its input; the snapshot is
+    // sampled at render time so the interpolation follows the display.
+    sendGuestInput(dt);
+    return;
+  }
+  if(!G.goalCelebrating){ G.timeLeft -= dt; if(G.timeLeft <= 0){ G.timeLeft = 0; endGame(); } updateTimerUI(); }
+  updateHumanPlayer(dt);
+  if(G.netMode === 'host') updateRemotePlayer(dt);
+  // The tactical context (team shape, ball path prediction, roles) is
+  // rebuilt at 30 Hz because it is deterministic and slightly stale
+  // information is harmless. The per-player AI keeps running every frame
+  // so the chance based decisions (shots, abilities) stay identical.
+  G.tacticsTick = (G.tacticsTick || 0) + dt;
+  if(G.tacticsTick >= TACTICS_TICK_INTERVAL){
+    updateTeamTactics(G.tacticsTick);
+    G.tacticsTick = 0;
+  }
+  for(const p of G.players) updateAI(p, dt);
+  for(const p of G.players) p.update(dt);
+  G.ball.update(dt); updateParticles(dt); updateHioriSnowfields(dt); updateKuronaBlackHoles(dt); updateKarasuCrow(dt); updateBarouLionAura(dt); updateCamera();
+  // === SHIDOU ANIMATION TIMER ===
+  if(G.shidouAnimActive){
+    G.shidouAnimTimer -= dt;
+    if(G.shidouAnimTimer <= 0) G.shidouAnimActive = false;
+  }
+  checkAikuIntercept();
+  checkDefensiveAbilities();
+  // === POWER-UPS ===
+  G.powerupSpawnTimer -= dt;
+  if(G.powerupSpawnTimer <= 0 && G.powerups.length < 3 && !G.goalCelebrating){
+    spawnPowerup();
+    G.powerupSpawnTimer = 10 + Math.random() * 8;
+  }
+  for(const pu of G.powerups) pu.life -= dt;
+  checkPowerupPickups();
+  updatePowerupHud();
+  // === COMBOS ===
+  updateCombos(dt);
+  // Record replay frame (for goal replay)
+  recordReplayFrame();
+  // Track possession time
+  if(G.ball.owner && !G.goalCelebrating){
+    if(G.ball.owner.team === 'blue') G.stats.possBlueTime += dt; else G.stats.possRedTime += dt;
+  }
+  updatePossessionBar();
+  if(G.cameraShake > 0) G.cameraShake *= 0.9; if(G.cameraShake < 0.1) G.cameraShake = 0;
+  updateCooldownUI(); updateShotChargeUI(); updatePosIndicator(); updateBallOwnerTag();
+  if(G.goalCelebrating){ G.goalTimer -= dt; if(G.goalTimer <= 0){ G.goalCelebrating = false; resetPositions(); } }
+  if(G.recentSave.timer > 0){ G.recentSave.timer -= dt; if(G.recentSave.timer <= 0) G.recentSave.team = null; }
+  if(G.netMode === 'host') sendHostSnapshot(dt);
+}
+
+function renderFrame(now){
+  if(G.netMode === 'guest' && G.gameRunning && !G.paused){
+    // The guest samples the snapshot buffer at render time. The interpolation
+    // delay is measured against the wall clock, so it follows the display.
+    applyLatestSnapshot(now);
+    syncReplayBanner();
+    syncGoalOverlay();
+    if(G.replayMode) updateReplayCamera(); else updateCamera();
+    updateScoreUI(); updateTimerUI(); updateHeroPanel(getActivePlayer());
+    updateCooldownUI(); updateShotChargeUI(); updatePosIndicator(); updateBallOwnerTag();
+    updatePossessionBar();
   }
   ctx.save();
   // Apply game scale (zoom out on mobile)
@@ -4047,7 +4080,7 @@ function animate(now){
     ctx.scale(GAME_SCALE, GAME_SCALE);
     ctx.translate(-(W * (1/GAME_SCALE - 1) / 2), -(H * (1/GAME_SCALE - 1) / 2));
   }
-  if(G.cameraShake > 0){ ctx.translate((Math.random()-0.5)*G.cameraShake, (Math.random()-0.5)*G.cameraShake); }
+  if(G.cameraShake > 0 && !G.paused){ ctx.translate((Math.random()-0.5)*G.cameraShake, (Math.random()-0.5)*G.cameraShake); }
   drawField(); drawParticles();
   drawPowerups();
   drawHioriSnowfields();
@@ -4119,8 +4152,8 @@ function animate(now){
     ctx.restore();
   }
   ctx.restore();
+  if(G.gameRunning && ++renderFrameCount % 3 === 0) drawMinimap();
 }
-
 
 function showGameUI(){
   document.getElementById('startScreen').style.display = 'none';
@@ -4169,7 +4202,7 @@ function startGame(heroKey, options){
   camX = FIELD.x + FIELD.w/2 - W/2; camY = FIELD.y + FIELD.h/2 - H/2;
   showGameUI();
   updateScoreUI(); updateTimerUI(); updateHeroPanel(getActivePlayer()); updateShotChargeUI();
-  G.gameRunning = true; G.lastTime = performance.now(); animate(G.lastTime);
+  G.gameRunning = true; resetFrameClock(); animate(G.lastTime);
   SFX.whistle(true); SFX.startCrowd(); SFX.cheer(0.22);
 }
 function startGuestMatch(payload){
@@ -4202,7 +4235,7 @@ function startGuestMatch(payload){
   G.matchDuration = settings.duration || G.matchDuration;
   G.timeLeft = G.matchDuration;
   G.gameRunning = true;
-  G.lastTime = performance.now();
+  resetFrameClock();
   G._cachedHuman = null;
   clearPowerupHud();
   resizeCanvas();
@@ -4526,14 +4559,12 @@ if(multiplayerBtn) multiplayerBtn.addEventListener('click', () => { SFX.ui(); lo
 // tabs, keep the authoritative simulation and network snapshots alive.
 setInterval(() => {
   if(!G.gameRunning) return;
-  // While paused the simulation is stopped, but a guest can still ask to
-  // resume, so the queued pause actions must keep being processed.
-  if(G.paused){ processHostPauseActions(); return; }
   const now = performance.now();
   const hidden = document.hidden || document.visibilityState === 'hidden';
   // Hidden tabs pause requestAnimationFrame. The host still needs to simulate
-  // and send snapshots, so tick at ~20 Hz. When visible, only recover from a
-  // genuinely stalled frame loop to avoid double-stepping at low frame rates.
+  // and send snapshots, and a guest can still ask to resume, so animate()
+  // keeps running at ~20 Hz. When visible, only recover from a genuinely
+  // stalled frame loop.
   if(hidden ? now - G.lastTime > 40 : now - G.lastTime > 250) animate(now);
 }, 50);
 
