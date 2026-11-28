@@ -72,7 +72,7 @@ The browser game stays a classic script until `public/game/main.js` replaces the
 
 The host is the authoritative simulation, so it is the page that has to do the most work per frame. The frame budget is protected with a few cheap tricks:
 
-- The simulation always advances in fixed 1/60 s steps and the render is capped near 60 fps. A 144 Hz or 240 Hz monitor therefore does the same amount of work as a 60 Hz one, and the match balance no longer depends on the display.
+- The simulation runs in fixed steps at the measured display refresh rate (clamped to 60-165 Hz), because the ball and player physics still use per-frame damping. Matching the display keeps the original pace on high refresh monitors; simulating everything at 60 Hz made shots, passes and rebounds roughly twice as fast. The render is capped near 60 fps so the extra display frames do not multiply the host cost.
 - The tactical context (team shape, ball path prediction, roles) is rebuilt at 30 Hz. The per-player AI keeps running every frame so the chance based decisions (shots, abilities) stay exactly the same.
 - The player sprites are cropped to a circle once into an offscreen canvas, so the renderer does not build a clip path for every player on every frame.
 - Only the grass stripes inside the camera view are painted; every stripe covers the whole field height, so painting all of them fills the screen many times per frame.

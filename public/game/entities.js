@@ -1581,7 +1581,9 @@ class Player {
           team: this.team
         };
         this.crowDefenseTimer = this.isAwakened ? 5.0 : 3.5;
-        this.speedBuff = this.isAwakened ? 1.8 : 1.6;
+        // The crow form is about positioning and the steal, not raw speed.
+        // Keep only a small acceleration so it no longer outruns the whole team.
+        this.speedBuff = this.isAwakened ? 1.12 : 1.08;
         G.cameraShake = Math.max(G.cameraShake || 0, this.isAwakened ? 12 : 8);
         spawnParticles(this.x, this.y, '#b14aed', 26);
         spawnParticles(this.x, this.y, '#ff4fd8', 18);

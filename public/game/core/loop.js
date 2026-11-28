@@ -8,8 +8,9 @@
   'use strict';
 
   const DEFAULTS = {
-    // The simulation always advances in 60 Hz steps, independent of the
-    // display refresh rate.
+    // The simulation advances in fixed steps. The page picks the step from the
+    // measured display refresh rate so the per-frame physics keeps its original
+    // pace; 60 Hz is the safe fallback.
     stepMs: 1000 / 60,
     // After a long stall the loop does not try to replay every missed step:
     // that would freeze the page and then fast-forward the match.
@@ -17,6 +18,34 @@
     // A single frame never accounts for more than this much elapsed time.
     maxFrameMs: 250
   };
+
+  // Common display refresh rates. A measured rate is snapped to one of these
+  // when it is close, so small timestamp jitter does not create odd steps.
+  const COMMON_REFRESH_RATES = [60, 75, 90, 100, 120, 144, 165, 240];
+
+  // Turns a measured refresh rate into the simulation rate. The result is
+  // clamped so an occluded or throttled tab cannot make the match run at an
+  // absurd rate.
+  function resolveSimHz(measuredHz, options) {
+    const opts = options || {};
+    const minHz = Number(opts.minHz) > 0 ? Number(opts.minHz) : 60;
+    const maxHz = Number(opts.maxHz) > 0 ? Number(opts.maxHz) : 165;
+    let hz = Number(measuredHz);
+    if (!Number.isFinite(hz) || hz <= 0) hz = minHz;
+
+    let best = hz;
+    let bestDiff = Infinity;
+    for (let i = 0; i < COMMON_REFRESH_RATES.length; i++) {
+      const rate = COMMON_REFRESH_RATES[i];
+      const diff = Math.abs(rate - hz);
+      if (diff < bestDiff) { bestDiff = diff; best = rate; }
+    }
+    // Only snap when the measurement is close to a known rate. An unusual
+    // display rate is kept as measured.
+    if (bestDiff <= hz * 0.08) hz = best;
+
+    return Math.max(minHz, Math.min(maxHz, Math.round(hz)));
+  }
 
   // Accumulates real elapsed time and converts it into a whole number of fixed
   // simulation steps. Keeping this logic in a pure module makes the frame rate
@@ -78,6 +107,8 @@
 
   return {
     DEFAULTS: DEFAULTS,
+    COMMON_REFRESH_RATES: COMMON_REFRESH_RATES,
+    resolveSimHz: resolveSimHz,
     createFixedStepLoop: createFixedStepLoop
   };
 });

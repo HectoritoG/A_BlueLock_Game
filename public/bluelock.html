@@ -583,7 +583,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261112d</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261112e</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -778,26 +778,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261112d"></script>
-<script src="./game/core/math.js?v=20261112d"></script>
-<script src="./game/core/rng.js?v=20261112d"></script>
-<script src="./game/core/match-state.js?v=20261112d"></script>
-<script src="./game/core/loop.js?v=20261112d"></script>
-<script src="./game/entities.js?v=20261112d"></script>
-<script src="./game/render/entities.js?v=20261112d"></script>
-<script src="./game/ai.js?v=20261112d"></script>
-<script src="./game/audio/sfx.js?v=20261112d"></script>
-<script src="./game/session/local-session.js?v=20261112d"></script>
-<script src="./game/ui/hud.js?v=20261112d"></script>
-<script src="./game/input/input.js?v=20261112d"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261112d"></script>
-<script src="./game/net/protocol.js?v=20261112d"></script>
-<script src="./game/net/mqtt.js?v=20261112d"></script>
-<script src="./game/net/transport.js?v=20261112d"></script>
-<script src="./game/net/room.js?v=20261112d"></script>
-<script src="./game/net/snapshot.js?v=20261112d"></script>
-<script src="./game/net/interpolation.js?v=20261112d"></script>
-<script src="./game/ui/lobby.js?v=20261112d"></script>
+<script src="./game/core/constants.js?v=20261112e"></script>
+<script src="./game/core/math.js?v=20261112e"></script>
+<script src="./game/core/rng.js?v=20261112e"></script>
+<script src="./game/core/match-state.js?v=20261112e"></script>
+<script src="./game/core/loop.js?v=20261112e"></script>
+<script src="./game/entities.js?v=20261112e"></script>
+<script src="./game/render/entities.js?v=20261112e"></script>
+<script src="./game/ai.js?v=20261112e"></script>
+<script src="./game/audio/sfx.js?v=20261112e"></script>
+<script src="./game/session/local-session.js?v=20261112e"></script>
+<script src="./game/ui/hud.js?v=20261112e"></script>
+<script src="./game/input/input.js?v=20261112e"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261112e"></script>
+<script src="./game/net/protocol.js?v=20261112e"></script>
+<script src="./game/net/mqtt.js?v=20261112e"></script>
+<script src="./game/net/transport.js?v=20261112e"></script>
+<script src="./game/net/room.js?v=20261112e"></script>
+<script src="./game/net/snapshot.js?v=20261112e"></script>
+<script src="./game/net/interpolation.js?v=20261112e"></script>
+<script src="./game/ui/lobby.js?v=20261112e"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -3913,23 +3913,88 @@ function processHostPauseActions(){
   return false;
 }
 
-// A frame is split into three parts: the fixed step simulation, the render and
-// the scheduling. The simulation always advances in 1/60 s steps, so a 144 Hz
-// or 240 Hz monitor does exactly the same work as a 60 Hz one. The render is
-// capped near 60 fps for the same reason: the extra frames only cost fill rate
-// and make the authoritative host stutter.
-const SIM_STEP_MS = 1000 / 60;
-const SIM_STEP_SECONDS = SIM_STEP_MS / 1000;
+// The physics is tuned around per-frame damping, so the simulation has to run
+// at the same rate the display used to drive it. Measuring the refresh rate and
+// simulating at that rate restores the original pace on high refresh monitors,
+// while the render stays capped near 60 fps to keep the host cheap.
+const REFRESH_MIN_HZ = 60;
+const REFRESH_MAX_HZ = 165;
 const RENDER_INTERVAL_MS = 1000 / 60;
 // A small tolerance keeps a 60 Hz display rendering every frame even when the
 // measured interval jitters a little below 16.7 ms.
 const RENDER_THRESHOLD_MS = RENDER_INTERVAL_MS - 1.6;
-const simLoop = window.BLFixedStepLoop
-  ? window.BLFixedStepLoop.createFixedStepLoop({ stepMs: SIM_STEP_MS, maxSteps: 4, maxFrameMs: 250 })
-  : { advance: function(ms){ return Math.min(4, Math.floor(ms / SIM_STEP_MS)); }, reset: function(){} };
+let simHz = REFRESH_MIN_HZ;
+let simStepSeconds = 1 / simHz;
+let simLoop = createSimLoop(simHz);
 let renderAccumulator = 0;
 let lastRenderNow = 0;
 let renderFrameCount = 0;
+
+function createSimLoop(hz){
+  const stepMs = 1000 / hz;
+  // Cover the old 50 ms frame cap so a slow frame catches up instead of
+  // dropping match time.
+  const maxSteps = Math.max(2, Math.min(16, Math.ceil(60 / stepMs)));
+  if(window.BLFixedStepLoop){
+    return window.BLFixedStepLoop.createFixedStepLoop({ stepMs: stepMs, maxSteps: maxSteps, maxFrameMs: 250 });
+  }
+  return {
+    advance: function(ms){ return Math.min(maxSteps, Math.floor(ms / stepMs)); },
+    reset: function(){}
+  };
+}
+
+function configureSimLoop(hz){
+  const resolved = window.BLFixedStepLoop && window.BLFixedStepLoop.resolveSimHz
+    ? window.BLFixedStepLoop.resolveSimHz(hz, { minHz: REFRESH_MIN_HZ, maxHz: REFRESH_MAX_HZ })
+    : Math.max(REFRESH_MIN_HZ, Math.min(REFRESH_MAX_HZ, Math.round(hz || REFRESH_MIN_HZ)));
+  simHz = resolved;
+  simStepSeconds = 1 / simHz;
+  simLoop = createSimLoop(simHz);
+  if(simLoop.reset) simLoop.reset();
+  window.__blSimHz = simHz;
+  const label = document.getElementById('roomBuildLabel');
+  if(label){
+    label.textContent = label.textContent.replace(/\s*·\s*\d+\s*Hz$/, '') + ' · ' + simHz + ' Hz';
+  }
+}
+
+// Measure the effective refresh while the menu is visible. The start screen
+// runs requestAnimationFrame, so this usually completes before a match starts.
+// Samples taken while the tab is hidden are discarded: browsers throttle those
+// to ~15 Hz and that would lock the match to the wrong pace.
+function probeRefreshRate(){
+  const samples = [];
+  let last = 0;
+  function sample(now){
+    if(document.hidden){
+      samples.length = 0;
+      last = 0;
+      requestAnimationFrame(sample);
+      return;
+    }
+    if(last){
+      const delta = now - last;
+      if(delta > 2 && delta < 100) samples.push(delta);
+    }
+    last = now;
+    if(samples.length < 24){ requestAnimationFrame(sample); return; }
+    const sorted = samples.slice(4).sort(function(a, b){ return a - b; });
+    const median = sorted[Math.floor(sorted.length / 2)] || 1000 / REFRESH_MIN_HZ;
+    const measuredHz = 1000 / median;
+    if(measuredHz < 45){
+      // The tab is being throttled or the machine is overloaded. Keep the
+      // current rate and try again with a fresh window.
+      samples.length = 0;
+      last = 0;
+      requestAnimationFrame(sample);
+      return;
+    }
+    configureSimLoop(measuredHz);
+  }
+  requestAnimationFrame(sample);
+}
+probeRefreshRate();
 
 function resetFrameClock(){
   G.lastTime = performance.now();
@@ -3968,7 +4033,7 @@ function animate(now){
   const steps = simLoop.advance(elapsed);
   if(G.gameRunning){
     for(let i = 0; i < steps; i++){
-      simulate(SIM_STEP_SECONDS);
+      simulate(simStepSeconds);
       // A pause request handled in this batch must stop the remaining steps.
       if(G.paused) break;
     }

@@ -81,3 +81,18 @@ test('Player normal speed uses the injected RNG', () => {
 
   assert.equal(player.speed, 3.7);
 });
+
+test('Karasu crow defense gives only a small speed boost', () => {
+  const { Player } = createEntityClasses(createRuntime());
+  const player = new Player(100, 200, 'red', 'hero', 'karasu', 'MID');
+
+  player.useAbility();
+  assert.equal(player.speedBuff, 1.08);
+  assert.equal(player.crowDefenseTimer, 3.5);
+
+  player.activeCd = 0;
+  player.isAwakened = true;
+  player.useAbility();
+  assert.equal(player.speedBuff, 1.12);
+  assert.equal(player.crowDefenseTimer, 5.0);
+});
