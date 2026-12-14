@@ -24,6 +24,7 @@
       SAE_OFF_BALANCE_RANGE,
       SHOT_MIN_POWER,
       PASS_COOLDOWN,
+      TACKLE_COOLDOWN,
       POSSESSION_GRACE,
       TURNOVER_GRACE,
       NAGI_GRACE_BONUS,
@@ -978,7 +979,7 @@ class Player {
             let aimY = saeGoalY;
             if(gk) aimY = gk.y < saeGoalY ? saeGoalY + GOAL_W / 2 - 30 : saeGoalY - GOAL_W / 2 + 30;
             const shotAng = angleTo(this, { x: saeGoalX, y: aimY });
-            G.ball.shoot(this, 30, shotAng, 2, 1.5, true);
+            G.ball.shoot(this, 34, shotAng, 2, 1.5, true);
             G.ball.saeGuaranteed = true;
             G.cameraShake = 16;
             spawnParticles(this.x, this.y, '#ff8c00', 45);
@@ -1080,7 +1081,7 @@ class Player {
 
   tackle(){
     if(!this.canTackle()) return false;
-    this.tackleCd = 3.1;
+    this.tackleCd = TACKLE_COOLDOWN;
     this.tackleActive = 0.3;
     
     const dashDir = (Math.hypot(this.vx, this.vy) > 0.1) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
@@ -1132,10 +1133,13 @@ class Player {
     const spread = this.isAwakened ? this.yukimiyaBobaSide * 0.6 : 0;
     const ghostSpeed = this.speed * (this.isAwakened ? 0.65 : 1.2);
     const ghostAng = goalAng + spread;
-    // Every boba includes the same sideways dash as the normal ability.
+    // Every boba includes the same sideways dash as the normal ability. The
+    // impulse is bigger than a tackle dash so the feint actually covers ground
+    // and can escape a press instead of barely nudging him sideways.
     const dashAng = goalAng + (rng() < 0.5 ? Math.PI/2 : -Math.PI/2);
-    this.vx += Math.cos(dashAng) * 15;
-    this.vy += Math.sin(dashAng) * 15;
+    const dashPower = this.isAwakened ? 28 : 24;
+    this.vx += Math.cos(dashAng) * dashPower;
+    this.vy += Math.sin(dashAng) * dashPower;
     this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
     this.yukimiyaBobaSide *= -1;
     G.yukimiyaGhosts.push({
@@ -1361,7 +1365,7 @@ class Player {
           const botAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 + GOAL_W/2 - 20});
           shotAngle = Math.abs(topAng - shotAngle) < Math.abs(botAng - shotAngle) ? topAng : botAng;
         }
-        const power = 14; const height = 3; const curve = 0;
+        const power = 18; const height = 3; const curve = 0;
         G.ball.shoot(this, power, shotAngle, height, curve, true);
         spawnParticles(this.x, this.y, this.isAwakened ? '#ff00ff' : config.color, 25);
         G.cameraShake = Math.max(G.cameraShake || 0, 8);
@@ -1538,9 +1542,9 @@ class Player {
             aimY = gk.y < FIELD.y + FIELD.h/2 ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 20) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 20);
           }
           const goalAng = angleTo(this, {x: goalX, y: aimY});
-          G.ball.shoot(this, 30, goalAng, 2, 0, true);
-          G.ball.vx = Math.cos(goalAng) * 28;
-          G.ball.vy = Math.sin(goalAng) * 28;
+          G.ball.shoot(this, 34, goalAng, 2, 0, true);
+          G.ball.vx = Math.cos(goalAng) * 34;
+          G.ball.vy = Math.sin(goalAng) * 34;
           G.ball.vz = 2; // Keep the ball LOW — no more flying over the goal
           G.ball.spin = 0; // No curve, straight shot
           G.ball.shidouGuaranteed = true;
@@ -1802,9 +1806,9 @@ class Player {
           aimY = gk.y < FIELD.y + FIELD.h/2 ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 20) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 20);
         }
         const goalAng = angleTo(this, {x: goalX, y: aimY});
-        G.ball.shoot(this, 26, goalAng, 3, 1.0, true);
-        G.ball.vx = Math.cos(goalAng) * 24;
-        G.ball.vy = Math.sin(goalAng) * 24;
+        G.ball.shoot(this, 32, goalAng, 3, 1.0, true);
+        G.ball.vx = Math.cos(goalAng) * 32;
+        G.ball.vy = Math.sin(goalAng) * 32;
         G.ball.vz = 3;
         G.ball.rinCurved = true;
         G.ball.rinFarPostY = aimY;
@@ -1994,14 +1998,14 @@ class Player {
         const targetAng = angleTo(this, {x: goalX, y: farPostY});
         angle = angle * 0.25 + targetAng * 0.75;
         curve = 0; // No spin — homing handles the curve
-        power = this.isAwakened ? 17 : 14;
+        power = this.isAwakened ? 22 : 18;
         height = 2;
       }
       else if(this.heroKey === 'nagi'){ 
         if(this.isAwakened && !isNagiOffBallShot){
           if(isNagiSkullShot){
             // FIVE STAGE VOLLEY: seek the corner like the normal trap shot, but keep awakened power
-            power = 28; height = 4; curve = 0;
+            power = 34; height = 4; curve = 0;
             const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
             if(gk){
               const farPost = gk.y < goalY ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 15) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 15);
@@ -2012,7 +2016,7 @@ class Player {
             G.cameraShake = 8;
           } else {
             // GENIUS TRAP: same power as the normal trap shot, with extreme curve
-            power = 20; height = 4;
+            power = 24; height = 4;
             const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
             if(gk){ curve = gk.y < FIELD.y + FIELD.h/2 ? 3.0 : -3.0; }
             else { curve = (this.y < FIELD.y + FIELD.h/2) ? 3.0 : -3.0; }
@@ -2021,7 +2025,7 @@ class Player {
           }
         } else {
           // TRAP SHOT: Ground-hugging low shot that slides along the grass
-          power = 20; height = 0; curve = 0;
+          power = 24; height = 0; curve = 0;
           // Accuracy boost: aim closer to corners
           const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
           if(gk){
@@ -2031,27 +2035,27 @@ class Player {
           }
         }
       } 
-      else if(this.heroKey === 'isagi'){ const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper'); if(gk){ const topAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 - GOAL_W/2 + 20}); const botAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 + GOAL_W/2 - 20}); angle = Math.abs(topAng - angle) < Math.abs(botAng - angle) ? topAng : botAng; } power = 14; height = 3; curve = 0; }
+      else if(this.heroKey === 'isagi'){ const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper'); if(gk){ const topAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 - GOAL_W/2 + 20}); const botAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 + GOAL_W/2 - 20}); angle = Math.abs(topAng - angle) < Math.abs(botAng - angle) ? topAng : botAng; } power = 18; height = 3; curve = 0; }
       else if(this.heroKey === 'kaiser'){
         if(this.isAwakened){
           // AWAKENED: Curved shot toward far post (uses rinCurved homing)
           const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
           if(gk){ const farPost = gk.y < goalY ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 15) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 15); const targetAng = angleTo(this, {x: goalX, y: farPost}); angle = angle * 0.25 + targetAng * 0.75; }
-          power = 20; height = 3; curve = 0.8; G.ball.rinCurved = true; G.ball.rinFarPostY = goalY;
+          power = 24; height = 3; curve = 0.8; G.ball.rinCurved = true; G.ball.rinFarPostY = goalY;
         } else {
           // NORMAL: Super powerful STRAIGHT shot, no curve
           const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
           if(gk){ const farPost = gk.y < goalY ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 15) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 15); const targetAng = angleTo(this, {x: goalX, y: farPost}); angle = angle * 0.4 + targetAng * 0.6; }
-          power = 22; height = 2; curve = 0;
+          power = 28; height = 2; curve = 0;
         }
       }
       else if(this.rivalKey === 'shidou'){ 
-        power = this.isAwakened ? 28 : 24; 
+        power = this.isAwakened ? 36 : 30; 
         height = this.isAwakened ? 5 : 3; 
         curve = this.isAwakened ? 1.2 : 0.5; 
         for(let i = 0; i < 20; i++) spawnParticles(this.x, this.y, '#ff2e63', 1);
       }
-      else if(this.rivalKey === 'kunigami'){ power = this.isAwakened ? 26 : 22; height = 0; curve = 0; }
+      else if(this.rivalKey === 'kunigami'){ power = this.isAwakened ? 31 : 27; height = 0; curve = 0; }
       else if(this.rivalKey === 'rinpxg'){
         // Rin PXG normal active: curved shot like Rin awakened (wider stun area)
         const shooterAboveCenter = this.y < goalY;
@@ -2060,13 +2064,15 @@ class Player {
           : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 15);
         const targetAng = angleTo(this, {x: goalX, y: farPostY});
         angle = angle * 0.2 + targetAng * 0.8;
-        power = 17; height = 2; curve = 0;
+        power = 21; height = 2; curve = 0;
       }
-      else { power = 14; height = 2; curve = 0; }
+      else { power = 18; height = 2; curve = 0; }
     } else {
       const chargeAmount = clamp(charge, 0, 1);
       const chargeMult = SHOT_MIN_POWER + (1 - SHOT_MIN_POWER) * chargeAmount;
-      power = clamp(10 * this.shotPower, 8, 16) * chargeMult;
+      // Base shot is much faster now: every character fires with real pace,
+      // and power forwards still stand out through the 24 cap.
+      power = clamp(13 * this.shotPower, 11, 24) * chargeMult;
       height = (rng() < 0.3 ? 3 + rng() * 4 : 1) * (0.45 + 0.55 * chargeAmount);
       curve = (rng() - 0.5) * 0.6 * this.shotAccuracy;
     }

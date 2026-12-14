@@ -197,6 +197,59 @@ test('a shot keeps enough range to threaten from outside the box', () => {
   assert.ok(travel > 450, 'a normal shot must keep its range, got ' + travel.toFixed(1));
 });
 
+test('normal shots are faster and power forwards hit harder', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+
+  const isagi = new Player(100, 400, 'blue', 'hero', 'isagi', 'FWD');
+  isagi.hasBall = true;
+  isagi.doShoot(false, 1);
+  const isagiSpeed = Math.hypot(ball.vx, ball.vy);
+  assert.ok(isagiSpeed >= 16, 'a normal shot must be faster than before, got ' + isagiSpeed.toFixed(1));
+
+  const kunigami = new Player(100, 400, 'blue', 'hero', 'kunigami', 'FWD');
+  kunigami.hasBall = true;
+  kunigami.doShoot(false, 1);
+  const kunigamiSpeed = Math.hypot(ball.vx, ball.vy);
+  assert.ok(kunigamiSpeed >= 24, 'a power forward must reach the new shot cap, got ' + kunigamiSpeed.toFixed(1));
+  assert.ok(kunigamiSpeed > isagiSpeed + 3, 'shot power must still differentiate characters');
+});
+
+test('ability shots keep a clear step above normal shots', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+
+  const shidou = new Player(100, 400, 'red', 'hero', 'shidou', 'FWD');
+  shidou.isAwakened = true;
+  shidou.hasBall = true;
+  shidou.doShoot(true, 1);
+  assert.ok(Math.hypot(ball.vx, ball.vy) >= 36, 'the awakened Wild King shot must stay the hardest shot');
+});
+
+test('a tackle sets the shared tackle cooldown', () => {
+  const { Player } = createEntityClasses(createRuntime());
+  const player = new Player(100, 200, 'blue', 'hero', 'isagi', 'MID');
+
+  assert.equal(player.canTackle(), true);
+  assert.equal(player.tackle(), true);
+  assert.equal(player.tackleCd, constants.TACKLE_COOLDOWN);
+  assert.equal(player.canTackle(), false, 'the tackle must be blocked until the cooldown runs out');
+});
+
+test('Yukimiya boba dash covers more ground', () => {
+  const runtime = createRuntime();
+  const { Player } = createEntityClasses(runtime);
+  const player = new Player(100, 200, 'blue', 'hero', 'yukimiya', 'MID');
+  runtime.G.players = [player];
+
+  assert.equal(player.useAbility(), true);
+  assert.ok(Math.hypot(player.vx, player.vy) > 23.9, 'the boba dash must be stronger than before');
+});
+
 test('ball damping gives the same result at 60 Hz and 120 Hz', () => {
   const { Ball } = createEntityClasses(createRuntime());
 
