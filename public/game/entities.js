@@ -2041,12 +2041,12 @@ class Player {
           // AWAKENED: Curved shot toward far post (uses rinCurved homing)
           const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
           if(gk){ const farPost = gk.y < goalY ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 15) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 15); const targetAng = angleTo(this, {x: goalX, y: farPost}); angle = angle * 0.25 + targetAng * 0.75; }
-          power = 24; height = 3; curve = 0.8; G.ball.rinCurved = true; G.ball.rinFarPostY = goalY;
+          power = 23; height = 3; curve = 0.8; G.ball.rinCurved = true; G.ball.rinFarPostY = goalY;
         } else {
           // NORMAL: Super powerful STRAIGHT shot, no curve
           const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
           if(gk){ const farPost = gk.y < goalY ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 15) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 15); const targetAng = angleTo(this, {x: goalX, y: farPost}); angle = angle * 0.4 + targetAng * 0.6; }
-          power = 28; height = 2; curve = 0;
+          power = 26; height = 2; curve = 0;
         }
       }
       else if(this.rivalKey === 'shidou'){ 
@@ -2070,9 +2070,10 @@ class Player {
     } else {
       const chargeAmount = clamp(charge, 0, 1);
       const chargeMult = SHOT_MIN_POWER + (1 - SHOT_MIN_POWER) * chargeAmount;
-      // Base shot is much faster now: every character fires with real pace,
-      // and power forwards still stand out through the 24 cap.
-      power = clamp(13 * this.shotPower, 11, 24) * chargeMult;
+      // Base shot is much faster now, but the very high shotPower characters
+      // (Kunigami, Shidou, Barou...) no longer run away with it: the cap is a
+      // touch lower so their normal shot stays strong without feeling broken.
+      power = clamp(13 * this.shotPower, 11, 22) * chargeMult;
       height = (rng() < 0.3 ? 3 + rng() * 4 : 1) * (0.45 + 0.55 * chargeAmount);
       curve = (rng() - 0.5) * 0.6 * this.shotAccuracy;
     }

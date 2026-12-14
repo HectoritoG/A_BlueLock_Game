@@ -90,7 +90,7 @@
   const AWAKEN_CHARGE_EXTRA_TIME = 1.0; // A full awaken charge takes 1 extra second
   const SHOT_CHARGE_TIME = 0.6; // Seconds to fully charge a normal shot
   const SAE_OFF_BALANCE_RANGE = 270; // Max distance for Sae to target the ball carrier with Off Balance
-  const SHOT_MIN_POWER = 0.5; // A tap still fires at 50% of the normal shot power
+  const SHOT_MIN_POWER = 0.35; // A tap still fires at 35% of the normal shot power
   const PASS_COOLDOWN = 1.0; // Seconds between two passes from the same player
   const TACKLE_COOLDOWN = 2.7; // Seconds before the same player can tackle again
   const POSSESSION_GRACE = 0.6; // Protection after receiving or trapping the ball

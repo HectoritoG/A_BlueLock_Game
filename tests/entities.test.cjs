@@ -213,8 +213,27 @@ test('normal shots are faster and power forwards hit harder', () => {
   kunigami.hasBall = true;
   kunigami.doShoot(false, 1);
   const kunigamiSpeed = Math.hypot(ball.vx, ball.vy);
-  assert.ok(kunigamiSpeed >= 24, 'a power forward must reach the new shot cap, got ' + kunigamiSpeed.toFixed(1));
+  assert.ok(kunigamiSpeed >= 21.9 && kunigamiSpeed <= 22.1, 'a power forward must stop at the softened shot cap, got ' + kunigamiSpeed.toFixed(1));
   assert.ok(kunigamiSpeed > isagiSpeed + 3, 'shot power must still differentiate characters');
+});
+
+test('Kaiser Impact is trimmed without losing its identity', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+
+  const kaiser = new Player(100, 400, 'blue', 'hero', 'kaiser', 'FWD');
+  kaiser.hasBall = true;
+  kaiser.doShoot(true, 1);
+  const impactSpeed = Math.hypot(ball.vx, ball.vy);
+  assert.ok(impactSpeed >= 25.9 && impactSpeed <= 26.1, 'Kaiser Impact must be slightly slower, got ' + impactSpeed.toFixed(1));
+
+  kaiser.isAwakened = true;
+  kaiser.hasBall = true;
+  kaiser.doShoot(true, 1);
+  const zeroSpeed = Math.hypot(ball.vx, ball.vy);
+  assert.ok(zeroSpeed >= 22.9 && zeroSpeed <= 23.1, 'Kaiser Impact Zero must also be trimmed, got ' + zeroSpeed.toFixed(1));
 });
 
 test('ability shots keep a clear step above normal shots', () => {
