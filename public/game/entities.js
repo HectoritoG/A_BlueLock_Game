@@ -164,12 +164,14 @@ class Ball {
     if(this.z > 0) this.vz -= 0.4 * dt * 60;
     if(this.z <= 0){ this.z = 0; if(this.vz < 0){ this.vz = -this.vz * 0.45; if(Math.abs(this.vz) < 0.5) this.vz = 0; } }
 
-    // Shots and loose balls lose a little more speed on the ground so they
-    // stop rolling for so long after a save/deflection. Free balls lose extra
-    // speed so rebounds and clearances settle before they roll forever. These
-    // 60 Hz values keep the slower pace the game had on high refresh displays.
-    const groundFriction = this.state === 'pass' ? 0.964 : (this.state === 'free' ? 0.94 : 0.959);
-    const airFriction = this.state === 'free' ? 0.988 : 0.993;
+    // Ground balls keep a little friction so rebounds still settle, but not so
+    // much that passes stop halfway, shots lose their range or a clearance dies
+    // in front of the box. Passes grip the least because they must reach the
+    // receiver, shots keep more of their punch and free balls roll the longest.
+    // These 60 Hz values keep the slower pace the game had on high refresh
+    // displays while preserving range.
+    const groundFriction = this.state === 'pass' ? 0.978 : (this.state === 'free' ? 0.950 : 0.972);
+    const airFriction = this.state === 'free' ? 0.990 : 0.994;
     const friction = frameDamp(this.z > 0.5 ? airFriction : groundFriction, dt);
     this.vx *= friction; this.vy *= friction;
     const speed = Math.hypot(this.vx, this.vy);
@@ -2110,7 +2112,10 @@ class Player {
   doPass(targetPlayer){
     if(!this.hasBall || !targetPlayer || targetPlayer === this || targetPlayer.team !== this.team) return;
     if(G.ball.owner !== this || G.ball.state !== 'owned') return;
-    const passPower = clamp(dist(this, targetPlayer) * 0.08 + 4, 4, 12) * this.passPower;
+    // Goalkeepers need a longer clearance to reach midfield; field players
+    // keep the shorter passing cap so build-up play stays controlled.
+    const maxPower = this.type === 'goalkeeper' ? 16 : 12;
+    const passPower = clamp(dist(this, targetPlayer) * 0.08 + 4, 4, maxPower) * this.passPower;
     G.ball.pass(this, targetPlayer, passPower);
   }
   findBestPassTarget(){

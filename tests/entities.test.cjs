@@ -109,8 +109,38 @@ test('a free ball keeps the slower 60 Hz pace', () => {
   for (let i = 0; i < 60; i++) ball.update(1 / 60);
 
   const travel = ball.x - startX;
-  assert.ok(travel > 310 && travel < 340, 'expected about 325 px, got ' + travel.toFixed(1));
-  assert.ok(Math.hypot(ball.vx, ball.vy) < 0.6, 'the ball must settle instead of rolling forever');
+  assert.ok(travel > 365 && travel < 395, 'expected about 380 px, got ' + travel.toFixed(1));
+  assert.ok(Math.hypot(ball.vx, ball.vy) < 1.0, 'the ball must still settle instead of rolling forever');
+});
+
+test('a ground pass keeps enough range to reach the receiver', () => {
+  const { Ball } = createEntityClasses(createRuntime());
+  const ball = new Ball();
+  ball.x = constants.FIELD.x + constants.FIELD.w / 2;
+  ball.y = constants.FIELD.y + constants.FIELD.h / 2;
+  ball.vx = 14.4; ball.vy = 0; ball.z = 0; ball.vz = 0;
+  ball.state = 'pass'; ball.owner = null; ball.passTarget = null;
+  const startX = ball.x;
+
+  for (let i = 0; i < 400; i++) ball.update(1 / 60);
+
+  const travel = ball.x - startX;
+  assert.ok(travel > 600, 'a max-power pass must cover the longest pass distance, got ' + travel.toFixed(1));
+});
+
+test('a shot keeps enough range to threaten from outside the box', () => {
+  const { Ball } = createEntityClasses(createRuntime());
+  const ball = new Ball();
+  ball.x = constants.FIELD.x + constants.FIELD.w / 2;
+  ball.y = constants.FIELD.y + constants.FIELD.h / 2;
+  ball.vx = 14; ball.vy = 0; ball.z = 0; ball.vz = 0;
+  ball.state = 'shot'; ball.owner = null;
+  const startX = ball.x;
+
+  for (let i = 0; i < 400; i++) ball.update(1 / 60);
+
+  const travel = ball.x - startX;
+  assert.ok(travel > 450, 'a normal shot must keep its range, got ' + travel.toFixed(1));
 });
 
 test('ball damping gives the same result at 60 Hz and 120 Hz', () => {

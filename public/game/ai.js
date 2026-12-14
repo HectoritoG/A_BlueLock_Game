@@ -43,13 +43,13 @@
     // The human moves at about 56 px/s per speed point (51 while carrying the
     // ball). The AI accelerates slower than the human, so these factors keep
     // the support near the carrier while every NPC stays slower than him.
-    supportSpeed: 1.20,          // base factor for a support run
-    supportRunSpeed: 1.28,       // forwards running beyond the carrier
-    supportSprintFactor: 1.38,   // factor used when the player is behind the play
+    supportSpeed: 1.25,          // base factor for a support run
+    supportRunSpeed: 1.32,       // forwards running beyond the carrier
+    supportSprintFactor: 1.45,   // factor used when the player is behind the play
     supportSprintGap: 260,       // how far behind the ball triggers the sprint
     supportSprintDistance: 300,  // distance that triggers the sprint
     arriveRadius: 70,            // slow down inside this radius to avoid jitter
-    maxSpeedFactor: 1.40,        // no AI runs faster than this factor
+    maxSpeedFactor: 1.5,         // no AI runs faster than this factor
     restDefenseDepth: 330,       // central defenders stay this far behind the ball
     restDefenseMinDepth: 250,    // ...but never closer than this to their goal
     restDefenseMinGap: 120,      // ...and never closer than this to the ball
@@ -70,9 +70,9 @@
     counterPressTime: 1.8,       // seconds of counter pressure after losing the ball
     counterPressPlayers: 2,      // how many players counter press
     counterPressMarkDist: 420,   // how close the counter presser gets
-    recoverySpeed: 1.30,         // speed factor while recovering to the goal side
+    recoverySpeed: 1.45,         // speed factor while recovering to the goal side
     goalSideGap: 70,             // how far behind the ball a recovering player stays
-    pressSpeed: 1.10,            // speed factor when pressing the carrier
+    pressSpeed: 1.15,            // speed factor when pressing the carrier
     defensiveLineDepth: 300,     // depth of the defensive line behind the ball
     defensiveLineMinDepth: 260,  // ...but never deeper than this from own goal
     anchorDepth: 380,            // hold-the-line characters sit this deep
@@ -86,12 +86,12 @@
     holdingMidDepth: 160,        // depth of the holding midfielder behind the ball
 
     // --- loose balls -------------------------------------------------------
-    chaseSpeed: 1.18,            // speed factor of the designated chaser
-    chaseReboundBoost: 1.30,     // ...right after a shot or a save
+    chaseSpeed: 1.3,             // speed factor of the designated chaser
+    chaseReboundBoost: 1.45,     // ...right after a shot or a save
     chaseReboundTime: 1.2,       // how long the boost lasts
     chaseMaxDistance: 2600,      // sanity cap for chasing a ball across the pitch
     coverRatio: 0.4,             // cover player sits this far between ball and goal
-    coverSpeed: 1.05,
+    coverSpeed: 1.1,
     interceptHorizon: 1.2,       // seconds of ball prediction
     interceptStep: 1 / 30,
 
@@ -100,7 +100,7 @@
     gkClaimWidth: 150,           // extra width around the goal mouth
     gkClaimMaxSpeed: 10,         // ball speed the keeper is willing to claim
     gkClaimMaxEta: 1.2,          // the keeper only leaves his line if he can get there
-    gkRushSpeed: 1.20,
+    gkRushSpeed: 1.3,
     gkSaveChaseTime: 1.5         // keeper hunts the rebound after its own save
   };
 
@@ -161,7 +161,7 @@
     const o = opts || {};
     const horizon = o.horizon == null ? TACTICS.interceptHorizon : o.horizon;
     const step = o.step == null ? TACTICS.interceptStep : o.step;
-    const friction = o.friction == null ? 0.94 : o.friction;
+    const friction = o.friction == null ? 0.950 : o.friction;
     const ballR = o.ballRadius == null ? BALL_R : o.ballRadius;
     const points = [];
     let x = ball.x, y = ball.y;

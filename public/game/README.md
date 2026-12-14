@@ -73,7 +73,8 @@ The browser game stays a classic script until `public/game/main.js` replaces the
 The host is the authoritative simulation, so it is the page that has to do the most work per frame. The frame budget is protected with a few cheap tricks:
 
 - The simulation always runs in fixed 60 Hz steps for every player, and the render is capped near 60 fps. The ball and player damping is converted to time based decay, so the pace is identical on a 60, 120, 144 or 240 Hz monitor. This keeps multiplayer fair and stops high refresh displays from changing the match speed.
-- AI movement uses a lower acceleration than the human player (`AI_MOVE_ACCEL` vs `HUMAN_MOVE_ACCEL`), and the tactical speed factors are capped, so the NPCs are slower and less frantic.
+- AI movement uses a lower acceleration than the human player (`AI_MOVE_ACCEL` vs `HUMAN_MOVE_ACCEL`), but rival and allied NPCs share the same base acceleration and the difficulty no longer lowers rival speed: `rivalSpeed` is `1.00` on every difficulty, so neither team has a speed edge. Difficulty is expressed through tactical sharpness, ability and goalkeeping values.
+- Ball friction depends on the ball state (ground pass, ground shot, loose ball) and is soft enough for passes to reach the receiver, shots to keep their range and goalkeepers to clear past midfield. The prediction in `ai.js` mirrors the same values so the AI commits to the real path.
 - The tactical context (team shape, ball path prediction, roles) is rebuilt at 30 Hz. The per-player AI keeps running every frame so the chance based decisions (shots, abilities) stay exactly the same.
 - The player sprites are cropped to a circle once into an offscreen canvas, so the renderer does not build a clip path for every player on every frame.
 - Only the grass stripes inside the camera view are painted; every stripe covers the whole field height, so painting all of them fills the screen many times per frame.
