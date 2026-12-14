@@ -23,6 +23,10 @@
       SHOT_CHARGE_TIME,
       SAE_OFF_BALANCE_RANGE,
       SHOT_MIN_POWER,
+      PASS_COOLDOWN,
+      POSSESSION_GRACE,
+      TURNOVER_GRACE,
+      NAGI_GRACE_BONUS,
       DIFFICULTY,
       MAX_PARTICLES
     } = runtime.constants;
@@ -320,7 +324,8 @@ class Ball {
     const prevTeam = this.owner ? this.owner.team : null;
     if(this.lastPasser && this.lastPasser.team !== player.team){ this.lastPasser = null; this.lastPassTime = 0; }
     const prevOwnerKey = prevTeam ? (prevTeam.heroKey || prevTeam.rivalKey || null) : null; const prevNagiCharging = prevTeam && prevTeam.nagiCharge > 0;
-    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = player.heroKey === 'nagi' ? 0.5 : 0.2; this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
+    const turnover = !!prevTeam && prevTeam !== player.team;
+    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.heroKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
     this.lastTouch = player; this.lastTouchTeam = player.team; this.lastTouchTime = performance.now();
   if(player.heroKey === 'isagi' && player.isagiAutoTimer > 0) player.isagiAutoPending = true;
   // KAISER: receiving the ball during Emperor's Route arms an automatic Kaiser Impact.
@@ -415,7 +420,7 @@ class Ball {
       spawnParticles(player.x, player.y, awakenedHotline ? '#ff00ff' : '#c27890', awakenedHotline ? 30 : 20);
       G.cameraShake = Math.max(G.cameraShake || 0, awakenedHotline ? 6 : 4);
       if(player.hasBall){
-        player.doPass(returnTarget);
+        player.doPass(returnTarget, true);
         if(this.state === 'pass'){
           this.perfectHoming = true;
           this.planetaryHotline = 'return';
@@ -493,7 +498,7 @@ class Player {
     this.rivalKey = (team === 'red' && type === 'hero') ? charKey : null;
     this.charKey = charKey; this.role = role;
     this.facingAngle = team === 'blue' ? 0 : Math.PI;
-    this.hasBall = false; this.tackleCd = 0; this.activeCd = 0; this.activeTimer = 0; this.stunTimer = 0;
+    this.hasBall = false; this.tackleCd = 0; this.passCd = 0; this.activeCd = 0; this.activeTimer = 0; this.stunTimer = 0;
     this.isHuman = false; this.size = 1.0; this.speed = 3.5; this.ballControl = 1.0;
     this.passPower = 1.2; this.passAccuracy = 1.2; this.shotPower = 1.2; this.shotAccuracy = 1.2;
     this.aiState = 'idle'; this.aiTimer = 0;
@@ -558,7 +563,7 @@ class Player {
           this.kiyoraSpinPassPending = false;
           if(this.hasBall){
             const target = this.findKiyoraPassTarget();
-            if(target) this.doPass(target);
+            if(target) this.doPass(target, true);
           }
         }
       }
@@ -620,6 +625,7 @@ class Player {
     if(this.saeBallImmune > 0) this.saeBallImmune -= dt;
     if(this.saeFlowTimer > 0) this.saeFlowTimer -= dt;
     if(this.receiveImmunity > 0) this.receiveImmunity -= dt;
+    if(this.passCd > 0){ this.passCd = Math.max(0, this.passCd - dt); }
     if(this.shotCharging){
       if(!this.hasBall || this.stunTimer > 0 || this.freezeTimer > 0 || this.kiyoraSpinTimer > 0 || this.nagiCharge > 0 || this.pendingShot > 0 || this.isagiAutoPending){
         this.cancelShotCharge();
@@ -672,7 +678,7 @@ class Player {
               const bestAdv = best ? (this.team === 'red' ? -best.x : best.x) : -Infinity;
               if(adv > bestAdv) best = f;
             }
-            if(best) this.doPass(best);
+            if(best) this.doPass(best, true);
           }
         }
       }
@@ -1256,7 +1262,7 @@ class Player {
         }
       }
       if(target && this.hasBall){
-        this.doPass(target);
+        this.doPass(target, true);
         G.ball.perfectHoming = true;
         G.ball.planetaryHotline = 'outbound';
         showAbilityNotif(this.isAwakened ? 'APEX HOTLINE!' : 'PLANETARY HOTLINE!', hotlineColor);
@@ -1627,7 +1633,7 @@ class Player {
                 const bestAdv = this.team === 'red' ? -best.x : best.x;
                 return adv < bestAdv ? f : best;
               }) : null;
-              if(target){ this.doPass(target); }
+              if(target){ this.doPass(target, true); }
             }
           }
         }
@@ -1684,7 +1690,7 @@ class Player {
       // NESS: Uninterceptable pass. Normal resets the receiver's cooldown; awakened grants them the awakening.
       const target = nessTarget;
       const passColor = this.isAwakened ? '#ff00ff' : '#4488ff';
-      this.doPass(target);
+      this.doPass(target, true);
       G.ball.perfectHoming = true;
       G.ball.uninterceptablePass = true;
       spawnParticles(this.x, this.y, passColor, 24);
@@ -1748,7 +1754,7 @@ class Player {
     }
     // === NEW RIVAL ABILITIES ===
     else if(this.rivalKey === 'snuffy'){
-      if(this.hasBall){ const target = this.findBestPassTarget(); if(target){ this.doPass(target); G.ball.perfectHoming = true; } }
+      if(this.hasBall){ const target = this.findBestPassTarget(); if(target){ this.doPass(target, true); G.ball.perfectHoming = true; } }
       for(const p of G.players){ if(p.team === this.team && dist(this, p) < 200){ p.slowTimer = 0; p.kuronaSlowTimer = 0; } }
       spawnParticles(this.x, this.y, '#ff4444', 15);
     }
@@ -2109,14 +2115,20 @@ class Player {
     }
   }
 
-  doPass(targetPlayer){
-    if(!this.hasBall || !targetPlayer || targetPlayer === this || targetPlayer.team !== this.team) return;
-    if(G.ball.owner !== this || G.ball.state !== 'owned') return;
+  doPass(targetPlayer, ignoreCooldown){
+    if(!this.hasBall || !targetPlayer || targetPlayer === this || targetPlayer.team !== this.team) return false;
+    if(G.ball.owner !== this || G.ball.state !== 'owned') return false;
+    // A short cooldown stops pass spam and gives the possession change a beat
+    // to read. Ability passes that must chain (hotline returns, special passes)
+    // opt out so the hero kits keep working.
+    if(this.passCd > 0 && !ignoreCooldown) return false;
     // Goalkeepers need a longer clearance to reach midfield; field players
     // keep the shorter passing cap so build-up play stays controlled.
     const maxPower = this.type === 'goalkeeper' ? 16 : 12;
     const passPower = clamp(dist(this, targetPlayer) * 0.08 + 4, 4, maxPower) * this.passPower;
+    this.passCd = PASS_COOLDOWN;
     G.ball.pass(this, targetPlayer, passPower);
+    return true;
   }
   findBestPassTarget(){
     const mates = G.players.filter(p => p.team === this.team && p !== this && p.type !== 'goalkeeper');

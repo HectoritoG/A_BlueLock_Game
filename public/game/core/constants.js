@@ -10,7 +10,7 @@
   const HEROES = {
     isagi: { name:'ISAGI', passive:'Spatial Awareness', active:'Direct Shot', awakenName:'World\'s Best', passiveDesc:'Pases precisos y visión de juego.', activeDesc:'Sin balón: al recibir o con un balón suelto muy cerca, dispara automáticamente al ángulo más abierto y gana velocidad x1.2 mientras esté armado.', awakenDesc:'Dash + mismo disparo automático o tiro directo a balón suelto; muy difícil de atajar y gana velocidad x1.3 mientras esté armado.', color:'#4fc3f7', num:'11', speed:3.9, ballControl:1.3, passPower:1.8, passAccuracy:1.7, shotPower:1.3, shotAccuracy:1.5, size:1.0, dribbleStyle:'calculated', activeDuration:1.0, activeCooldown:11.0, awakenDuration:8.0, rarity:'SR' },
     rin: { name:'RIN', passive:'Precision Striker', active:'Pulverize', awakenName:'Pulverize Curve', passiveDesc:'Disparos potentes y precisos.', activeDesc:'Carga un tiro curvo al palo lejano y ralentiza a todos.', awakenDesc:'Congela el tiempo un instante y remata con un tiro curvo potente.', color:'#2dd4a8', num:'10', speed:4.0, ballControl:1.2, passPower:1.2, passAccuracy:1.2, shotPower:1.7, shotAccuracy:1.7, size:1.0, dribbleStyle:'aggressive', activeDuration:2.0, activeCooldown:9.0, awakenDuration:12.0, rarity:'SSR' },
-    nagi: { name:'NAGI', passive:'Perfect Trap', active:'Trap', awakenName:'Genius Trap', passiveDesc:'Control perfecto y 0.5s de inmunidad al recibir el balón.', activeDesc:'Con balón: carga y remata un tiro trampa; si un rival intenta robarte, ejecutas un Fake Volley. Sin balón: dash hacia la pelota; si la atrapas, aturdes rivales cercanos y rematas con Trap Shot.', awakenDesc:'Voleas falsas encadenadas: cada intento de robo ejecuta un Fake Volley; a la 4.ª, remate automático esquinado con Five Stage Volley. Sin balón: dash al balón, aturde y remata con Trap Shot. Sin cooldown hasta el remate.', color:'#b14aed', num:'07', speed:3.6, ballControl:2.5, passPower:1.2, passAccuracy:1.2, shotPower:1.5, shotAccuracy:1.4, size:1.05, dribbleStyle:'sticky', activeDuration:1.5, activeCooldown:8.0, awakenDuration:8.0, rarity:'SSR' },
+    nagi: { name:'NAGI', passive:'Perfect Trap', active:'Trap', awakenName:'Genius Trap', passiveDesc:'Control perfecto y 0.9s de inmunidad al recibir el balón.', activeDesc:'Con balón: carga y remata un tiro trampa; si un rival intenta robarte, ejecutas un Fake Volley. Sin balón: dash hacia la pelota; si la atrapas, aturdes rivales cercanos y rematas con Trap Shot.', awakenDesc:'Voleas falsas encadenadas: cada intento de robo ejecuta un Fake Volley; a la 4.ª, remate automático esquinado con Five Stage Volley. Sin balón: dash al balón, aturde y remata con Trap Shot. Sin cooldown hasta el remate.', color:'#b14aed', num:'07', speed:3.6, ballControl:2.5, passPower:1.2, passAccuracy:1.2, shotPower:1.5, shotAccuracy:1.4, size:1.05, dribbleStyle:'sticky', activeDuration:1.5, activeCooldown:8.0, awakenDuration:8.0, rarity:'SSR' },
     bachira: { name:'BACHIRA', passive:'Monster Dribble', active:'Scissors Dribble', awakenName:'Elastic Sombrero', passiveDesc:'Regate impredecible y difícil de tacklear.', activeDesc:'Tijeras que aturden rivales y avanzan. Al activar, elimina efectos de control.', awakenDesc:'Combo invencible e inmune a efectos de control: Tijeras → Elástica → Sombrerito.', color:'#ffd700', num:'08', speed:4.3, ballControl:1.7, passPower:1.2, passAccuracy:1.2, shotPower:1.2, shotAccuracy:1.2, size:1.0, dribbleStyle:'zigzag', activeDuration:2.5, activeCooldown:14.0, awakenDuration:8.0, rarity:'SR' },
     chigiri: { name:'CHIGIRI', passive:'Speed Demon', active:'Light Speed', awakenName:'Lightspeed God', passiveDesc:'El más rápido del campo.', activeDesc:'2.5s de velocidad x1.3 y roba al contacto.', awakenDesc:'Mini dash, velocidad x1.7 y roba el balón al chocar.', color:'#e8365d', num:'22', speed:4.8, ballControl:1.4, passPower:1.2, passAccuracy:1.2, shotPower:1.3, shotAccuracy:1.3, size:0.95, dribbleStyle:'speed', activeDuration:2.5, activeCooldown:19.0, awakenDuration:8.0, rarity:'SR' },
     yukimiya: { name:'YUKIMIYA', passive:'Phantom Dribble', active:'La Boba', awakenName:'Phantom Feint', passiveDesc:'Regate elegante que confunde a los rivales.', activeDesc:'Crea un fantasma, da un dash y es inmune a control; aturde rivales cercanos y gana velocidad x1.2 por 2s.', awakenDesc:'La Boba x3 seguidas con dash e inmunidad a control (0.5s entre cada una y menos distancia), aturde 1.2s y gana velocidad x1.2.', color:'#ffb347', num:'16', speed:4.1, ballControl:1.8, passPower:1.2, passAccuracy:1.2, shotPower:1.3, shotAccuracy:1.3, size:1.0, dribbleStyle:'precise', activeDuration:1.8, activeCooldown:10.0, awakenDuration:8.0, rarity:'R' },
@@ -91,6 +91,10 @@
   const SHOT_CHARGE_TIME = 0.6; // Seconds to fully charge a normal shot
   const SAE_OFF_BALANCE_RANGE = 270; // Max distance for Sae to target the ball carrier with Off Balance
   const SHOT_MIN_POWER = 0.35; // A tap still fires at 35% of the normal shot power
+  const PASS_COOLDOWN = 1.0; // Seconds between two passes from the same player
+  const POSSESSION_GRACE = 0.6; // Protection after receiving or trapping the ball
+  const TURNOVER_GRACE = 1.0; // Longer protection after winning the ball from a rival
+  const NAGI_GRACE_BONUS = 0.3; // Perfect control adds extra protection to Nagi
 
   // Difficulty multipliers: rivalSpeed, rivalAbility, rivalGKSave, blueGKSave
   // `tactical` scales how sharp the rival team plays (support runs, pressing
@@ -160,6 +164,10 @@
     SHOT_CHARGE_TIME,
     SAE_OFF_BALANCE_RANGE,
     SHOT_MIN_POWER,
+    PASS_COOLDOWN,
+    POSSESSION_GRACE,
+    TURNOVER_GRACE,
+    NAGI_GRACE_BONUS,
     DIFFICULTY,
     BLUE_ROLES,
     FORMATION_STORAGE_PREFIX,

@@ -583,7 +583,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261112g</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261112h</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -778,26 +778,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261112g"></script>
-<script src="./game/core/math.js?v=20261112g"></script>
-<script src="./game/core/rng.js?v=20261112g"></script>
-<script src="./game/core/match-state.js?v=20261112g"></script>
-<script src="./game/core/loop.js?v=20261112g"></script>
-<script src="./game/entities.js?v=20261112g"></script>
-<script src="./game/render/entities.js?v=20261112g"></script>
-<script src="./game/ai.js?v=20261112g"></script>
-<script src="./game/audio/sfx.js?v=20261112g"></script>
-<script src="./game/session/local-session.js?v=20261112g"></script>
-<script src="./game/ui/hud.js?v=20261112g"></script>
-<script src="./game/input/input.js?v=20261112g"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261112g"></script>
-<script src="./game/net/protocol.js?v=20261112g"></script>
-<script src="./game/net/mqtt.js?v=20261112g"></script>
-<script src="./game/net/transport.js?v=20261112g"></script>
-<script src="./game/net/room.js?v=20261112g"></script>
-<script src="./game/net/snapshot.js?v=20261112g"></script>
-<script src="./game/net/interpolation.js?v=20261112g"></script>
-<script src="./game/ui/lobby.js?v=20261112g"></script>
+<script src="./game/core/constants.js?v=20261112h"></script>
+<script src="./game/core/math.js?v=20261112h"></script>
+<script src="./game/core/rng.js?v=20261112h"></script>
+<script src="./game/core/match-state.js?v=20261112h"></script>
+<script src="./game/core/loop.js?v=20261112h"></script>
+<script src="./game/entities.js?v=20261112h"></script>
+<script src="./game/render/entities.js?v=20261112h"></script>
+<script src="./game/ai.js?v=20261112h"></script>
+<script src="./game/audio/sfx.js?v=20261112h"></script>
+<script src="./game/session/local-session.js?v=20261112h"></script>
+<script src="./game/ui/hud.js?v=20261112h"></script>
+<script src="./game/input/input.js?v=20261112h"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261112h"></script>
+<script src="./game/net/protocol.js?v=20261112h"></script>
+<script src="./game/net/mqtt.js?v=20261112h"></script>
+<script src="./game/net/transport.js?v=20261112h"></script>
+<script src="./game/net/room.js?v=20261112h"></script>
+<script src="./game/net/snapshot.js?v=20261112h"></script>
+<script src="./game/net/interpolation.js?v=20261112h"></script>
+<script src="./game/ui/lobby.js?v=20261112h"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -2405,7 +2405,7 @@ function computeGoalkeeperTarget(player, distToBall){
   if(kind === 'line'){
     if(distToBall < 120 && G.ball.z < 20){
       targetX = G.ball.x; targetY = G.ball.y;
-      if(G.ball.owner && G.ball.owner.team !== player.team && distToBall < PLAYER_R * (player.size + G.ball.owner.size) + 10 && player.canTackle()){
+      if(G.ball.owner && G.ball.owner.team !== player.team && G.ball.owner.receiveImmunity <= 0 && distToBall < PLAYER_R * (player.size + G.ball.owner.size) + 10 && player.canTackle()){
         player.tackle();
       }
     }
@@ -2619,7 +2619,7 @@ function handleChase(player, dt, ctx){
   if(player.rivalKey === 'donlorenzo' && ball.owner){
     moveToward(player, ball.owner.x, ball.owner.y, 1.3 * ctx.aggression);
     player.aiTarget = { x: ball.owner.x, y: ball.owner.y, kind: 'press' };
-    if(dist(player, ball.owner) < PLAYER_R * (player.size + ball.owner.size) + 12 && player.canTackle()){ player.tackle(); }
+    if(ball.owner.receiveImmunity <= 0 && dist(player, ball.owner) < PLAYER_R * (player.size + ball.owner.size) + 12 && player.canTackle()){ player.tackle(); }
     return;
   }
 
@@ -2721,13 +2721,13 @@ function handleDefend(player, dt, ownGoalX, ctx){
     const tx = owner.x, ty = owner.y + (trapOffset ? (owner.y > ctx.goalY ? -trapOffset : trapOffset) : 0);
     player.aiTarget = { x: tx, y: ty, kind: 'press' };
     moveToward(player, tx, ty, pressSpeed);
-    if(distToOwner < PLAYER_R * (player.size + owner.size) + 10 && player.canTackle()){ player.tackle(); }
+    if(owner.receiveImmunity <= 0 && distToOwner < PLAYER_R * (player.size + owner.size) + 10 && player.canTackle()){ player.tackle(); }
     return;
   }
   if(distToOwner < markDist){
     player.aiTarget = { x: owner.x, y: owner.y, kind: 'press' };
     moveToward(player, owner.x, owner.y, pressSpeed);
-    if(distToOwner < PLAYER_R * (player.size + owner.size) + 10 && player.canTackle()){ player.tackle(); }
+    if(owner.receiveImmunity <= 0 && distToOwner < PLAYER_R * (player.size + owner.size) + 10 && player.canTackle()){ player.tackle(); }
     return;
   }
   const t = ctx.defenseTargets && ctx.defenseTargets.get(player);
@@ -3774,7 +3774,7 @@ function grantAwakening(player){
 
 function resetPlayerState(p){
   p.vx = 0; p.vy = 0; p.hasBall = false;
-  p.tackleCd = 0; p.activeCd = 0; p.activeTimer = 0; p.stunTimer = 0;
+  p.tackleCd = 0; p.passCd = 0; p.activeCd = 0; p.activeTimer = 0; p.stunTimer = 0;
   p.tackleActive = 0; p.nagiCharge = 0; p.dashTimer = 0; p.slowTimer = 0; p.kuronaSlowTimer = 0;
   p.freezeTimer = 0; p.rinChargeDuration = 0.6;
   p.nagiFakeCount = 0; p.nagiSkullShot = false; p.nagiVolleyLock = 0;

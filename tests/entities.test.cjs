@@ -97,6 +97,60 @@ test('Karasu crow defense gives only a small speed boost', () => {
   assert.equal(player.crowDefenseTimer, 5.0);
 });
 
+test('a player cannot pass twice inside the one second cooldown', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const passer = new Player(100, 200, 'blue', 'hero', 'isagi', 'MID');
+  const target = new Player(320, 200, 'blue', 'hero', 'rin', 'FWD');
+  const ball = new Ball();
+  runtime.G.players = [passer, target];
+  runtime.G.ball = ball;
+  ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+
+  assert.equal(passer.doPass(target), true);
+  assert.equal(passer.passCd, constants.PASS_COOLDOWN);
+
+  // The ball is back at his feet immediately: the cooldown still blocks it.
+  ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+  assert.equal(passer.doPass(target), false);
+
+  // The timer runs down even while the player is not passing.
+  passer.passCd = 0.05;
+  passer.update(0.1);
+  assert.equal(passer.passCd, 0);
+
+  ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+  assert.equal(passer.doPass(target), true);
+});
+
+test('winning the ball grants a grace period before it can be stolen back', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const winner = new Player(100, 200, 'blue', 'hero', 'isagi', 'MID');
+  const loser = new Player(116, 200, 'red', 'hero', 'karasu', 'MID');
+  const ball = new Ball();
+  runtime.G.players = [winner, loser];
+  runtime.G.ball = ball;
+  ball.owner = loser; ball.state = 'owned'; loser.hasBall = true;
+
+  ball.beOwnedBy(winner);
+  loser.hasBall = false;
+  assert.ok(winner.receiveImmunity >= constants.TURNOVER_GRACE, 'the new carrier must get a real grace period');
+
+  // The rival presses and tries to tackle back immediately.
+  loser.tackleActive = 0.3;
+  loser.update(1 / 60);
+  assert.equal(ball.owner, winner, 'the old owner must not recover the ball during the grace period');
+  assert.equal(winner.hasBall, true);
+
+  // Once the grace expires, a normal tackle can win it back.
+  winner.receiveImmunity = 0;
+  loser.tackleActive = 0.3;
+  loser.stunTimer = 0; loser.tackleCd = 0;
+  loser.update(1 / 60);
+  assert.equal(ball.owner, loser, 'after the grace a tackle can win the ball back');
+});
+
 test('a free ball keeps the slower 60 Hz pace', () => {
   const { Ball } = createEntityClasses(createRuntime());
   const ball = new Ball();

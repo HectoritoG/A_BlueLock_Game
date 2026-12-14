@@ -14,7 +14,7 @@
   const PLAYER_SYNC_FIELDS = [
     'id', 'x', 'y', 'vx', 'vy', 'team', 'type', 'heroKey', 'rivalKey', 'charKey',
     'role', 'gkName', 'facingAngle', 'hasBall', 'size', 'speed', 'ballControl',
-    'isHuman', 'isRemoteHuman', 'tackleCd', 'activeCd', 'activeTimer', 'stunTimer',
+    'isHuman', 'isRemoteHuman', 'tackleCd', 'passCd', 'activeCd', 'activeTimer', 'stunTimer',
     'awakening', 'isAwakened', 'awakeningTimer', 'awakenDuration',
     'tackleActive', 'nagiCharge', 'nagiFakeCount', 'nagiSkullShot', 'nagiVolleyLock',
     'nagiTrapDash', 'nagiOffBallShot', 'dashTimer', 'slowTimer', 'kuronaSlowTimer',
