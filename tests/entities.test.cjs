@@ -9,7 +9,7 @@ function createRuntime() {
   return {
     constants,
     math,
-    G: { players: [], ball: null },
+    G: { players: [], ball: null, trails: [], particles: [], illusions: [], yukimiyaGhosts: [] },
     audio: {
       kick() {},
       shoot() {},
@@ -95,4 +95,59 @@ test('Karasu crow defense gives only a small speed boost', () => {
   player.useAbility();
   assert.equal(player.speedBuff, 1.12);
   assert.equal(player.crowDefenseTimer, 5.0);
+});
+
+test('a free ball keeps the slower 60 Hz pace', () => {
+  const { Ball } = createEntityClasses(createRuntime());
+  const ball = new Ball();
+  ball.x = constants.FIELD.x + constants.FIELD.w / 2;
+  ball.y = constants.FIELD.y + constants.FIELD.h / 2;
+  ball.vx = 20; ball.vy = 0; ball.z = 0; ball.vz = 0;
+  ball.state = 'free'; ball.owner = null;
+  const startX = ball.x;
+
+  for (let i = 0; i < 60; i++) ball.update(1 / 60);
+
+  const travel = ball.x - startX;
+  assert.ok(travel > 310 && travel < 340, 'expected about 325 px, got ' + travel.toFixed(1));
+  assert.ok(Math.hypot(ball.vx, ball.vy) < 0.6, 'the ball must settle instead of rolling forever');
+});
+
+test('ball damping gives the same result at 60 Hz and 120 Hz', () => {
+  const { Ball } = createEntityClasses(createRuntime());
+
+  function run(hz) {
+    const ball = new Ball();
+    ball.x = constants.FIELD.x + constants.FIELD.w / 2;
+    ball.y = constants.FIELD.y + constants.FIELD.h / 2;
+    ball.vx = 20; ball.vy = 0; ball.z = 0; ball.vz = 0;
+    ball.state = 'free'; ball.owner = null;
+    const startX = ball.x;
+    for (let i = 0; i < hz; i++) ball.update(1 / hz);
+    return { travel: ball.x - startX, speed: Math.hypot(ball.vx, ball.vy) };
+  }
+
+  const at60 = run(60);
+  const at120 = run(120);
+  assert.ok(Math.abs(at60.travel - at120.travel) < 7, 'travel must not depend on the step rate');
+  assert.ok(Math.abs(at60.speed - at120.speed) < 0.02, 'speed must not depend on the step rate');
+});
+
+test('player movement damping gives the same result at 60 Hz and 120 Hz', () => {
+  const { Player } = createEntityClasses(createRuntime());
+
+  function run(hz) {
+    const player = new Player(
+      constants.FIELD.x + constants.FIELD.w / 2,
+      constants.FIELD.y + constants.FIELD.h / 2,
+      'blue', 'normal', 'normal', 'MID'
+    );
+    player.vx = 10; player.vy = 0;
+    for (let i = 0; i < Math.round(hz * 0.25); i++) player.update(1 / hz);
+    return Math.hypot(player.vx, player.vy);
+  }
+
+  const at60 = run(60);
+  const at120 = run(120);
+  assert.ok(Math.abs(at60 - at120) < 0.02, 'player damping must not depend on the step rate');
 });

@@ -53,6 +53,14 @@
       showAbilityNotif
     } = runtime.helpers;
 
+    // The physics was originally written as a multiplier applied once per
+    // frame. Converting it to a time based decay keeps the same pace at any
+    // simulation rate. The base values are calibrated for 60 Hz.
+    const PHYSICS_HZ = 60;
+    function frameDamp(base, dt){
+      return Math.pow(base, dt * PHYSICS_HZ);
+    }
+
 class Ball {
   constructor(){
     this.x = FIELD.x + FIELD.w/2; this.y = FIELD.y + FIELD.h/2; this.z = 0;
@@ -129,7 +137,7 @@ class Ball {
         this.vx += Math.cos(perp) * this.spin * 0.08 * dt * 60;
         this.vy += Math.sin(perp) * this.spin * 0.08 * dt * 60;
       }
-      this.spin *= 0.99;
+      this.spin *= frameDamp(0.99, dt);
     }
     // Rin curved shot: perfect homing toward far post
     if(this.rinCurved && this.state === 'shot' && this.z < 25 && this.lastShooter){
@@ -158,9 +166,11 @@ class Ball {
 
     // Shots and loose balls lose a little more speed on the ground so they
     // stop rolling for so long after a save/deflection. Free balls lose extra
-    // speed so rebounds and clearances settle before they roll forever.
-    const groundFriction = this.state === 'pass' ? 0.985 : (this.state === 'free' ? 0.975 : 0.983);
-    const friction = this.z > 0.5 ? (this.state === 'free' ? 0.995 : 0.997) : groundFriction;
+    // speed so rebounds and clearances settle before they roll forever. These
+    // 60 Hz values keep the slower pace the game had on high refresh displays.
+    const groundFriction = this.state === 'pass' ? 0.964 : (this.state === 'free' ? 0.94 : 0.959);
+    const airFriction = this.state === 'free' ? 0.988 : 0.993;
+    const friction = frameDamp(this.z > 0.5 ? airFriction : groundFriction, dt);
     this.vx *= friction; this.vy *= friction;
     const speed = Math.hypot(this.vx, this.vy);
     this.rotation += speed * 0.03 * dt * 60;
@@ -712,7 +722,7 @@ class Player {
       const targetX = passToMe ? G.ball.x : (this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w);
       const targetY = passToMe ? G.ball.y : FIELD.y + FIELD.h/2;
       const dir = normalize({x: targetX - this.x, y: targetY - this.y});
-      const runAccel = passToMe ? 0.15 : 0.25;
+      const runAccel = passToMe ? 0.11 : 0.18;
       this.vx += dir.x * this.speed * runAccel;
       this.vy += dir.y * this.speed * runAccel;
       spawnParticles(this.x, this.y, '#ff8c00', 2);
@@ -776,7 +786,8 @@ class Player {
     }
 
     this.x += this.vx * dt * 60 * (this.speedBuff || 1); this.y += this.vy * dt * 60 * (this.speedBuff || 1);
-    this.vx *= 0.82; this.vy *= 0.82;
+    const movementDamping = frameDamp(0.82, dt);
+    this.vx *= movementDamping; this.vy *= movementDamping;
     this.x = clamp(this.x, FIELD.x + PLAYER_R, FIELD.x + FIELD.w - PLAYER_R);
     this.y = clamp(this.y, FIELD.y + PLAYER_R, FIELD.y + FIELD.h - PLAYER_R);
 
