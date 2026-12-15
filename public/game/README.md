@@ -96,3 +96,18 @@ The host is the authoritative simulation, so it is the page that has to do the m
 - Browser-only code belongs in `audio/`, `input/`, `ui/` or `net/`; match lifecycle code belongs in `session/`.
 - Network code sends inputs or snapshots, never DOM objects or canvas contexts.
 - Snapshot/input payloads must stay small and versioned. Add new fields to `PLAYER_SYNC_FIELDS`/`BALL_SYNC_FIELDS` instead of sending whole objects.
+
+## Story mode (Segunda Selección)
+
+The "Modo historia" button opens a story screen with the ordered chapters:
+
+- Chapter 1 — `second3v3`: Isagi, Nagi and Bachira vs Rin, Tokimitsu and Aryu (3 vs 3).
+- Chapter 2 — `second2v2`: Isagi and Nagi vs Barou and Naruhaya (2 vs 2).
+
+Rules:
+
+- Chapter 1 is always available; chapter 2 unlocks only after chapter 1 is won (blue score higher).
+- Each chapter uses a fixed team roster and formation (`blueSlots`/`redSlots` in `MATCHES`). The goalkeepers stay Gagamaru and a rival GK, so each story team is (N field players + GK).
+- The starting hero is fixed to Isagi (`forcedHero`).
+- Each chapter has its own duration (`match.duration`, 120 s for both).
+- Progress is stored in `localStorage` under `bluelockStoryProgress`; the end screen says `CONTINUAR` and reopens the story screen after a won chapter.

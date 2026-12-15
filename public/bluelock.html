@@ -102,6 +102,7 @@
   .end-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(40px,7vw,70px);letter-spacing:6px;margin-bottom:15px;}
   .end-score{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(50px,9vw,100px);margin-bottom:25px;text-shadow:0 0 30px currentColor;}
   .end-btn{font-family:'Orbitron',sans-serif;font-weight:700;font-size:15px;letter-spacing:3px;padding:12px 35px;background:transparent;border:2px solid var(--blue);color:var(--blue);cursor:pointer;border-radius:4px;transition:all .3s;text-transform:uppercase;}
+  .end-note{font-size:13px;color:#9ad1d4;letter-spacing:1px;text-transform:uppercase;margin-bottom:18px;text-align:center;}
   .end-btn:hover{background:var(--blue);color:#000;box-shadow:0 0 30px var(--blue);}
 
   #soundToggle{position:fixed;top:12px;right:200px;z-index:11;width:38px;height:38px;border-radius:8px;background:rgba(0,0,0,.7);border:1px solid rgba(0,217,255,.4);color:var(--blue);font-size:18px;cursor:pointer;display:none;align-items:center;justify-content:center;backdrop-filter:blur(10px);transition:all .2s;}
@@ -112,6 +113,34 @@
   #startBg{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
   #startBg canvas{width:100%;height:100%;display:block;}
   #startScreen .logo-wrap, #startScreen .match-vs, #startScreen .awaken-info, #startScreen .hero-cards, #startScreen .controls-hint, #startScreen .options-row{position:relative;z-index:2;}
+  /* === MINI MODO HISTORIA === */
+  #storyScreen{position:fixed;inset:0;z-index:110;background:radial-gradient(ellipse at center,#0a2a3e 0%,#000 70%);display:none;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;padding:20px;}
+  #storyScreen.show{display:flex;}
+  #storyScreen::before{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(45deg,transparent 0,transparent 40px,rgba(0,217,255,.03) 40px,rgba(0,217,255,.03) 41px);}
+  .story-shell{position:relative;z-index:2;text-align:center;display:flex;flex-direction:column;gap:14px;max-width:900px;padding:0 10px;}
+  .story-kicker{font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:4px;color:var(--cyan);text-transform:uppercase;}
+  .story-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(32px,6vw,54px);letter-spacing:6px;background:linear-gradient(180deg,#fff 0%,var(--blue) 60%,#0a4d6e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .story-tagline{font-size:11px;color:#888;letter-spacing:1px;text-transform:uppercase;}
+  .story-chapters{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;}
+  .story-card{--story-color:var(--blue);width:240px;background:linear-gradient(160deg,rgba(10,30,50,.9),rgba(5,10,20,.95));border:2px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden;}
+  .story-card::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--story-color);}
+  .story-card:hover{transform:translateY(-6px);border-color:var(--story-color);box-shadow:0 8px 30px var(--story-color);}
+  .story-card.locked{cursor:not-allowed;opacity:.55;}
+  .story-card.locked:hover{transform:none;box-shadow:none;}
+  .story-card.done{border-color:var(--story-color);}
+  .story-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;color:#888;text-transform:uppercase;}
+  .story-card-num{color:var(--story-color);}
+  .story-card-size{color:#aaa;}
+  .story-card-state{color:#fff;}
+  .story-card-teams{font-family:'Orbitron',sans-serif;font-weight:700;font-size:13px;letter-spacing:1px;margin-bottom:6px;}
+  .story-vs{display:color:#ff8c00;margin:0 8px;font-size:11px;}
+  .story-card-brief{font-size:10px;color:#aaa;line-height:1.4;margin-bottom:8px;}
+  .story-card-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:9px;color:#777;letter-spacing:.5px;text-transform:uppercase;}
+  .story-card-action{color:var(--story-color);font-weight:700;}
+  .story-foot{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:6px;}
+  .story-back{font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:3px;padding:8px 22px;border:2px solid var(--cyan);color:var(--cyan);background:rgba(0,0,0,.45);border-radius:5px;cursor:pointer;text-transform:uppercase;transition:all .2s;}
+  .story-back:hover{background:var(--cyan);color:#000;box-shadow:0 0 18px var(--cyan);}
+  .story-progress{font-size:10px;color:#666;letter-spacing:2px;text-transform:uppercase;}
 
   /* === DIFFICULTY & DURATION SELECTOR === */
   .options-row{display:flex;gap:20px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px;z-index:2;}
@@ -540,6 +569,7 @@
   </div>
   <div class="formation-entry">
     <button id="multiplayerBtn" class="formation-btn multiplayer-btn">Sala 1v1</button>
+    <button id="storyBtn" class="formation-btn story-btn">Modo historia</button>
     <button id="formationBtn" class="formation-btn">Editar formación</button>
   </div>
   </div>
@@ -549,6 +579,19 @@
   <div class="controls-hint">
     <kbd>WASD</kbd> Mover &nbsp; <kbd>ESPACIO</kbd> Pase &nbsp; <kbd>SHIFT</kbd> Disparar (mantén) &nbsp; <kbd>E</kbd> Habilidad &nbsp; <kbd class="awaken-key">R</kbd> Despertar &nbsp; <kbd class="tackle-key">F</kbd> Tacleada Dash &nbsp; <kbd>Q</kbd> Cambiar &nbsp; <kbd style="background:rgba(255,255,255,.15);border:1px solid #888;color:#ccc;">ESC</kbd> Pausa
   </div>
+  </div>
+</div>
+
+<div id="storyScreen">
+  <div class="story-shell">
+    <div class="story-kicker">MINI MODO HISTORIA</div>
+    <div class="story-title" id="storyTitle">SEGUNDA SELECCIÓN</div>
+    <div class="story-tagline" id="storyTagline">Solo el delantero que sobreviva seguirá en Blue Lock.</div>
+    <div class="story-chapters" id="storyChapters"></div>
+    <div class="story-foot">
+      <button id="storyBackBtn" class="story-back">VOLVER AL MENÚ</button>
+      <div class="story-progress" id="storyProgress"></div>
+    </div>
   </div>
 </div>
 
@@ -583,7 +626,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261112j</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261214a</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -701,6 +744,7 @@
 <div id="endScreen">
   <div class="end-title" id="endTitle">FIN</div>
   <div class="end-score" id="endScore">0 - 0</div>
+  <div class="end-note" id="endStoryNote"></div>
   <div id="statsPanel">
     <div class="stat-mvp">
       <div class="mvp-badge">MVP</div>
@@ -778,30 +822,30 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261112j"></script>
-<script src="./game/core/math.js?v=20261112j"></script>
-<script src="./game/core/rng.js?v=20261112j"></script>
-<script src="./game/core/match-state.js?v=20261112j"></script>
-<script src="./game/core/loop.js?v=20261112j"></script>
-<script src="./game/entities.js?v=20261112j"></script>
-<script src="./game/render/entities.js?v=20261112j"></script>
-<script src="./game/ai.js?v=20261112j"></script>
-<script src="./game/audio/sfx.js?v=20261112j"></script>
-<script src="./game/session/local-session.js?v=20261112j"></script>
-<script src="./game/ui/hud.js?v=20261112j"></script>
-<script src="./game/input/input.js?v=20261112j"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261112j"></script>
-<script src="./game/net/protocol.js?v=20261112j"></script>
-<script src="./game/net/mqtt.js?v=20261112j"></script>
-<script src="./game/net/transport.js?v=20261112j"></script>
-<script src="./game/net/room.js?v=20261112j"></script>
-<script src="./game/net/snapshot.js?v=20261112j"></script>
-<script src="./game/net/interpolation.js?v=20261112j"></script>
-<script src="./game/ui/lobby.js?v=20261112j"></script>
+<script src="./game/core/constants.js?v=20261214a"></script>
+<script src="./game/core/math.js?v=20261214a"></script>
+<script src="./game/core/rng.js?v=20261214a"></script>
+<script src="./game/core/match-state.js?v=20261214a"></script>
+<script src="./game/core/loop.js?v=20261214a"></script>
+<script src="./game/entities.js?v=20261214a"></script>
+<script src="./game/render/entities.js?v=20261214a"></script>
+<script src="./game/ai.js?v=20261214a"></script>
+<script src="./game/audio/sfx.js?v=20261214a"></script>
+<script src="./game/session/local-session.js?v=20261214a"></script>
+<script src="./game/ui/hud.js?v=20261214a"></script>
+<script src="./game/input/input.js?v=20261214a"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261214a"></script>
+<script src="./game/net/protocol.js?v=20261214a"></script>
+<script src="./game/net/mqtt.js?v=20261214a"></script>
+<script src="./game/net/transport.js?v=20261214a"></script>
+<script src="./game/net/room.js?v=20261214a"></script>
+<script src="./game/net/snapshot.js?v=20261214a"></script>
+<script src="./game/net/interpolation.js?v=20261214a"></script>
+<script src="./game/ui/lobby.js?v=20261214a"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
-  HEROES, RIVALS, RIVAL_GK_NAMES, RIVAL_ROLE_OVERRIDES, MATCHES, MATCH_ORDER,
+  HEROES, RIVALS, RIVAL_GK_NAMES, RIVAL_ROLE_OVERRIDES, MATCHES, MATCH_ORDER, STORY,
   FIELD, AREA, SMALL_AREA, PENALTY_SPOT, PENALTY_ARC_R, CENTER_CIRCLE_R, CORNER_ARC_R,
   GOAL_W, GOAL_DEPTH, PLAYER_R, BALL_R, MATCH_TIME,
   AWAKEN_CHARGE_EXTRA_TIME, SHOT_CHARGE_TIME, SAE_OFF_BALANCE_RANGE,
@@ -1611,9 +1655,28 @@ function clearFormationPositions(matchId, heroKey){
   try { localStorage.removeItem(key); } catch {}
 }
 function getFormationWithGK(matchId, heroKey){
+  const match = MATCHES[matchId] || MATCHES.japan;
+  const saved = loadFormationPositions(matchId, heroKey);
+  if(match.blueSlots){
+    // Story matches define the exact formation for their small team.
+    const slots = [{
+      key:'gagamaru',
+      role:'GK',
+      x: FIELD.x + FORMATION_DEFAULT_SLOTS.GK[0].x * (FIELD.w / 2),
+      y: FIELD.y + FORMATION_DEFAULT_SLOTS.GK[0].y * FIELD.h
+    }];
+    for(const slot of match.blueSlots){
+      let x = slot.x, y = slot.y;
+      if(saved && saved[slot.key]){
+        const abs = formationPosToAbsolute(saved[slot.key]);
+        x = abs.x; y = abs.y;
+      }
+      slots.push({ key:slot.key, role:slot.role, x: FIELD.x + x * (FIELD.w / 2), y: FIELD.y + y * FIELD.h });
+    }
+    return slots;
+  }
   const fieldHeroes = getFormationFieldHeroes(matchId, heroKey);
   const defaults = getBlueFormation(fieldHeroes);
-  const saved = loadFormationPositions(matchId, heroKey);
   const slots = [{
     key:'gagamaru',
     role:'GK',
@@ -3906,27 +3969,23 @@ function resetPositions(){
     resetPlayerState(p);
     if(p.charKey === 'gagamaru') p.size = 1.35;
   });
-  const redFormation = [
-    {x: FIELD.x + FIELD.w - 60, y: FIELD.y + FIELD.h/2},
-    {x: cx + 1050, y: FIELD.y + 160},
-    {x: cx + 1050, y: FIELD.y + FIELD.h/2},
-    {x: cx + 1050, y: FIELD.y + FIELD.h - 160},
-    {x: cx + 520, y: FIELD.y + 160},
-    {x: cx + 520, y: FIELD.y + FIELD.h/2},
-    {x: cx + 520, y: FIELD.y + FIELD.h - 160},
-    {x: cx + 120, y: FIELD.y + FIELD.h/2 - 140},
-    {x: cx + 120, y: FIELD.y + FIELD.h/2 + 140}
-  ];
-  let redIdx = 0; const redRoles = ['GK', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'FWD', 'FWD'];
+  const redSlotList = getRivalSlots(G.selectedMatch);
+  let redIdx = 1;
   G.players.forEach(p => {
     if(p.team !== 'red') return;
-    const f = redFormation[redIdx];
-    p.role = redRoles[redIdx];
+    if(p.type === 'goalkeeper'){
+      p.x = FIELD.x + FIELD.w - 60;
+      p.y = FIELD.y + FIELD.h/2;
+      p.role = 'GK';
+    } else {
+      const f = redSlotList[redIdx++];
+      p.x = f.x; p.y = f.y;
+      p.role = f.role;
+    }
     // Some characters play a different role than the slot they occupy.
     if(RIVAL_ROLE_OVERRIDES[p.rivalKey]) p.role = RIVAL_ROLE_OVERRIDES[p.rivalKey];
-    p.x = f.x; p.y = f.y; p.formationHome = { x: f.x, y: f.y };
+    p.formationHome = { x: p.x, y: p.y };
     resetPlayerState(p);
-    redIdx++;
   });
   G.ball.x = cx; G.ball.y = FIELD.y + FIELD.h/2; G.ball.z = 0; G.ball.vx = 0; G.ball.vy = 0; G.ball.vz = 0; G.ball.state = 'free'; G.ball.owner = null; G.ball.passTarget = null; G.ball.perfectHoming = false; G.ball.uninterceptablePass = false; G.ball.lastShooter = null; G.ball.lastPasser = null; G.ball.lastPassTime = 0; G.ball.shotPower = 0; G.ball.spin = 0; G.ball.rotation = 0; G.ball.dribblePhase = 0; G.ball.shidouShot = false; G.ball.shidouGuaranteed = false; G.ball.saeGuaranteed = false; G.ball.massDestructionShot = false; G.ball.nagiAwakened = false; G.ball.isagiAwakened = false; G.ball.rinCurved = false; G.ball.rinFarPostY = 0; G.ball.planetaryHotline = null; G.ball.lastTouch = null; G.ball.lastTouchTeam = null; G.ball.lastTouchTime = 0; G.illusions = []; G.yukimiyaGhosts = []; G.hioriSnowfields = []; G.kuronaBlackHoles = []; G.karasuCrow = null; G.particles = []; G.trails = []; G.cameraShake = 0; G.recentSave = { team: null, timer: 0 }; G.shidouAnimActive = false; G.shidouAnimTimer = 0; G.shidouAnimPlayer = null;
   resetTactics();
@@ -3951,9 +4010,50 @@ function resetTactics(){
 }
 
 
+function getRivalSlots(matchId){
+  const match = MATCHES[matchId] || MATCHES.japan;
+  if(match.redSlots){
+    // Story matches use their fixed redSlots (x is a fraction of the red
+    // own half, so it is mirrored to get the absolute field position).
+    const slots = [{
+      key:'rival_gk',
+      role:'GK',
+      x: FIELD.x + FIELD.w - 60,
+      y: FIELD.y + FIELD.h/2
+    }];
+    for(const slot of match.redSlots){
+      const absX = FIELD.x + FIELD.w - slot.x * (FIELD.w / 2);
+      slots.push({ key:slot.key, role:RIVAL_ROLE_OVERRIDES[slot.key] || slot.role, x: absX, y: FIELD.y + slot.y * FIELD.h });
+    }
+    return slots;
+  }
+  // Default positions for the full matches (japan / pxg).
+  const cx = FIELD.x + FIELD.w/2;
+  const redHeroPos = [
+    {x: cx + 1050, y: FIELD.y + 160, role:'DEF'},
+    {x: cx + 1050, y: FIELD.y + FIELD.h/2, role:'DEF'},
+    {x: cx + 1050, y: FIELD.y + FIELD.h - 160, role:'DEF'},
+    {x: cx + 520, y: FIELD.y + 160, role:'MID'},
+    {x: cx + 520, y: FIELD.y + FIELD.h/2, role:'MID'},
+    {x: cx + 520, y: FIELD.y + FIELD.h - 160, role:'MID'},
+    {x: cx + 120, y: FIELD.y + FIELD.h/2 - 140, role:'FWD'},
+    {x: cx + 120, y: FIELD.y + FIELD.h/2 + 140, role:'FWD'}
+  ];
+  const slots = [{
+    key:'rival_gk',
+    role:'GK',
+    x: FIELD.x + FIELD.w - 60,
+    y: FIELD.y + FIELD.h/2
+  }];
+  match.redRivals.forEach((rk, i) => {
+    const pos = redHeroPos[i];
+    slots.push({ key:rk, role:RIVAL_ROLE_OVERRIDES[rk] || pos.role, x:pos.x, y:pos.y });
+  });
+  return slots;
+}
+
 function createPlayers(){
   G.players = []; G._cachedHuman = null; G.remoteGuestId = null;
-  const cx = FIELD.x + FIELD.w/2;
   const match = MATCHES[G.selectedMatch];
   const formationSlots = getFormationWithGK(G.selectedMatch, G.selectedHero);
   let nextPlayerId = 0;
@@ -3970,19 +4070,10 @@ function createPlayers(){
   rivalGK.id = 'r' + (nextPlayerId++);
   rivalGK.gkName = gkName;
   G.players.push(rivalGK);
-  const redHeroPos = [ 
-    {x: cx + 1050, y: FIELD.y + 160, role:'DEF'}, 
-    {x: cx + 1050, y: FIELD.y + FIELD.h/2, role:'DEF'},
-    {x: cx + 1050, y: FIELD.y + FIELD.h - 160, role:'DEF'},
-    {x: cx + 520, y: FIELD.y + 160, role:'MID'}, 
-    {x: cx + 520, y: FIELD.y + FIELD.h/2, role:'MID'}, 
-    {x: cx + 520, y: FIELD.y + FIELD.h - 160, role:'MID'},
-    {x: cx + 120, y: FIELD.y + FIELD.h/2 - 140, role:'FWD'}, 
-    {x: cx + 120, y: FIELD.y + FIELD.h/2 + 140, role:'FWD'} 
-  ];
+  const redSlots = getRivalSlots(G.selectedMatch);
   const redOrder = match.redRivals;
   redOrder.forEach((rk, i) => {
-    const pos = redHeroPos[i];
+    const pos = redSlots[i + 1]; // index 0 is the rival GK
     const p = new Player(pos.x, pos.y, 'red', 'hero', rk, pos.role);
     p.id = 'r' + (nextPlayerId++);
     // Some characters play a different role than the slot they occupy.
@@ -4292,8 +4383,13 @@ function showGameUI(){
 }
 function startGame(heroKey, options){
   const startOptions = options || {};
+  const match = MATCHES[startOptions.matchId || G.selectedMatch] || MATCHES.japan;
   SFX.init(); SFX.resume();
-  session.start({ selectedHero: heroKey });
+  session.start({
+    selectedHero: heroKey,
+    selectedMatch: match ? match.id : undefined,
+    matchDuration: (startOptions.matchDuration != null) ? startOptions.matchDuration : G.matchDuration
+  });
   G.netMode = startOptions.netMode || 'local';
   G.localPlayerId = null;
   G.remoteGuestId = null;
@@ -4456,6 +4552,22 @@ function endGame(){
   else if(G.scoreRed > G.scoreBlue){ et.textContent = 'DERROTA'; et.style.color = '#ff2e63'; et.style.textShadow = '0 0 30px #ff2e63'; esc.style.color = '#ff2e63'; }
   else { et.textContent = 'EMPATE'; et.style.color = '#ffd700'; et.style.textShadow = '0 0 30px #ffd700'; esc.style.color = '#ffd700'; }
   esc.textContent = `${G.scoreBlue} - ${G.scoreRed}`; es.classList.add('show');
+  // Story mode: a chapter unlocks the next one when the blue team wins.
+  const storyMatch = MATCHES[G.selectedMatch] || null;
+  if(storyMatch && storyMatch.story){
+    const chapters = (STORY && STORY.chapters) || [];
+    const index = chapters.findIndex(c => c.matchId === storyMatch.id);
+    if(index >= 0 && G.scoreBlue > G.scoreRed){
+      completeStoryChapter(storyMatch.id);
+      const next = chapters[index + 1];
+      document.getElementById('endStoryNote').textContent = next ? 'CAPÍTULO COMPLETADO · Desbloquea el capítulo siguiente' : 'SEGUNDA SELECCIÓN COMPLETA';
+    } else {
+      document.getElementById('endStoryNote').textContent = 'Capítulo no superado · Vuelve a intentarlo';
+    }
+    const endRestart = document.querySelector('#endScreen .end-btn');
+    if(endRestart) endRestart.textContent = 'CONTINUAR';
+    try{ sessionStorage.setItem('bluelockOpenStory','1'); } catch(e){}
+  }
   showMatchStats();
   SFX.whistle(true);
 }
@@ -4512,6 +4624,101 @@ document.querySelectorAll('#matchPills .option-pill').forEach(pill => {
 document.getElementById('soundToggle').addEventListener('click', function(){ if(!SFX.ctx){ SFX.init(); SFX.resume(); SFX.ui(); return; } if(SFX.master.gain.value > 0.01){ SFX.setVolume(0); this.classList.add('muted'); this.innerHTML = '&#128263;'; if(SFX.crowdGain) SFX.crowdGain.gain.value = 0; } else { SFX.setVolume(0.55); this.classList.remove('muted'); this.innerHTML = '&#128266;'; if(SFX.crowdGain) SFX.crowdGain.gain.value = 0.08; SFX.ui(); } });
 document.getElementById('resumeBtn').addEventListener('click', () => togglePause());
 document.getElementById('quitBtn').addEventListener('click', () => quitToMenu());
+
+// === MINI MODO HISTORIA (SEGUNDA SELECCIÓN) ===
+const STORY_STORAGE_KEY = 'bluelockStoryProgress';
+function getStoryProgress(){
+  try{
+    const raw = localStorage.getItem(STORY_STORAGE_KEY);
+    if(raw){ const parsed = JSON.parse(raw); if(parsed && Array.isArray(parsed.completed)) return parsed.completed; }
+  } catch(e){}
+  return [];
+}
+function setStoryProgress(completed){
+  try{ localStorage.setItem(STORY_STORAGE_KEY, JSON.stringify({ completed: completed })); } catch(e){}
+}
+function completeStoryChapter(matchId){
+  const progress = getStoryProgress();
+  if(!progress.includes(matchId)) progress.push(matchId);
+  setStoryProgress(progress);
+}
+function isStoryChapterUnlocked(chapter){
+  if(!chapter) return false;
+  if(!chapter.requires) return true;
+  return getStoryProgress().includes(chapter.requires);
+}
+function renderStoryChapters(){
+  const container = document.getElementById('storyChapters');
+  if(!container) return;
+  if(!STORY || !STORY.chapters) return;
+  container.innerHTML = '';
+  STORY.chapters.forEach(ch => {
+    const match = MATCHES[ch.matchId];
+    if(!match) return;
+    const locked = !isStoryChapterUnlocked(ch);
+    const done = getStoryProgress().includes(ch.matchId);
+    const color = (HEROES[match.blueHeroes[0]] || {}).color || '#4fc3f7';
+    const card = document.createElement('div');
+    card.className = 'story-card' + (locked ? ' locked' : '') + (done ? ' done' : '');
+    card.dataset.match = ch.matchId;
+    card.style.setProperty('--story-color', color);
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', (locked ? 'Capítulo bloqueado: ' : 'Capítulo disponible: ') + ch.brief);
+    card.innerHTML =
+      '<div class="story-card-top"><span class="story-card-num">CAPÍTULO ' + ch.order + '</span>' +
+      '<span class="story-card-size">' + ch.size + '</span>' +
+      '<span class="story-card-state">' + (done ? 'COMPLETADO' : (locked ? 'BLOQUEADO' : 'NUEVO')) + '</span>' +
+      '</div>' +
+      '<div class="story-card-teams">' + match.blueLabel + ' <span class="story-vs">VS</span> ' + match.redLabel + '</div>' +
+      '<div class="story-card-brief">' + ch.brief + '</div>' +
+      '<div class="story-card-foot"><span class="story-card-meta">' + match.duration + ' s · ' + (locked ? 'Derrota para desbloquear el siguiente' : (done ? 'Rejugar el capítulo' : 'Gana el capítulo para desbloquear el siguiente')) + '</span>' +
+      '<span class="story-card-action">' + (locked ? '🔒' : (done ? 'REJUGAR' : 'JUGAR ▶')) + '</span>' +
+      '</div>';
+    card.addEventListener('click', () => { if(!locked) startStoryChapter(ch.matchId); });
+    container.appendChild(card);
+  });
+  const progressEl = document.getElementById('storyProgress');
+  if(progressEl){
+    const total = STORY.chapters.length;
+    const doneCount = getStoryProgress().length;
+    progressEl.textContent = 'CAPÍTULOS SUPERADOS ' + doneCount + '/' + total;
+  }
+  const tagline = document.getElementById('storyTagline');
+  if(tagline && STORY.tagline) tagline.textContent = STORY.tagline;
+}
+function openStoryScreen(){
+  const el = document.getElementById('storyScreen');
+  if(!el) return;
+  el.classList.add('show');
+  renderStoryChapters();
+}
+function closeStoryScreen(){
+  const el = document.getElementById('storyScreen');
+  if(el) el.classList.remove('show');
+}
+function startStoryChapter(matchId){
+  const match = MATCHES[matchId];
+  if(!match || !match.story) return;
+  if(match.forcedHero && !match.blueHeroes.includes(match.forcedHero)) return;
+  const chapters = (STORY && STORY.chapters) || [];
+  const index = chapters.findIndex(c => c.matchId === matchId);
+  if(index < 0 || !isStoryChapterUnlocked(chapters[index])) return;
+  closeStoryScreen();
+  SFX.init(); SFX.resume(); SFX.ui();
+  G.selectedMatch = match.id;
+  if(match.duration) G.matchDuration = match.duration;
+  startGame(match.forcedHero || match.blueHeroes[0], { matchId: match.id, matchDuration: match.duration || G.matchDuration });
+}
+const storyBtn = document.getElementById('storyBtn');
+if(storyBtn) storyBtn.addEventListener('click', () => { SFX.ui(); openStoryScreen(); });
+const storyBackBtn = document.getElementById('storyBackBtn');
+if(storyBackBtn) storyBackBtn.addEventListener('click', () => closeStoryScreen());
+try{
+  if(sessionStorage.getItem('bluelockOpenStory') === '1'){
+    sessionStorage.removeItem('bluelockOpenStory');
+    openStoryScreen();
+  }
+} catch(e){}
 
 // === DIFFICULTY & DURATION SELECTOR LOGIC ===
 (function(){

@@ -29,6 +29,8 @@
     karasu: { name:'KARASU', passive:'Tactician', active:'Crow Defense', awakenName:'Absolute Crow', color:'#b14aed', num:'03', speed:3.8, ballControl:1.4, passPower:2.4, passAccuracy:2.6, shotPower:2.0, shotAccuracy:2.2, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:7.0, awakenDuration:8.0 },
     otoya: { name:'OTOYA', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#ff69b4', num:'09', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
     reo: { name:'REO', passive:'Chameleon', active:'Copycat', awakenName:'Perfect Copy', color:'#b14aed', num:'07', speed:4.0, ballControl:1.5, passPower:2.4, passAccuracy:2.4, shotPower:2.6, shotAccuracy:2.4, size:1.0, dribbleStyle:'precise', activeDuration:2.0, activeCooldown:8.0, awakenDuration:8.0 },
+    naruhaya: { name:'NARUHAYA', passive:'Elegant Defense', active:'Perfect Steal', awakenName:'Perfect Steal', color:'#9ad1d4', num:'12', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0 },
+    rin: { name:'RIN', passive:'Precision Striker', active:'Pulverize', awakenName:'Pulverize Curve', color:'#2dd4a8', num:'10', speed:4.0, ballControl:1.2, passPower:1.2, passAccuracy:1.2, shotPower:1.7, shotAccuracy:1.7, size:1.0, dribbleStyle:'aggressive', activeDuration:2.0, activeCooldown:9.0, awakenDuration:12.0 },
     kunigami: { name:'KUNIGAMI', passive:'Power Forward', active:'Power Dash', awakenName:'Hero Shot', color:'#ff8c00', num:'22', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
     barou: { name:'BAROU', passive:'Center Shot King', active:'Charging King', awakenName:'Tyrant King', color:'#ffd700', num:'04', speed:3.9, ballControl:1.4, passPower:1.6, passAccuracy:1.6, shotPower:3.6, shotAccuracy:3.2, size:1.1, dribbleStyle:'aggressive', activeDuration:2.2, activeCooldown:5.5, awakenDuration:10.0 },
     snuffy: { name:'SNUFFY', passive:'Master Tactician', active:'Tactical Command', awakenName:'Absolute Command', color:'#ff4444', num:'10', speed:3.6, ballControl:1.5, passPower:2.2, passAccuracy:2.2, shotPower:2.0, shotAccuracy:2.0, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:8.0, awakenDuration:8.0 },
@@ -69,7 +71,73 @@
       redRivals:['karasu','tokimitsu','loki','nanase','charles','zantetsu','rinpxg','shidou'],
       blueInfo:'Gagamaru (POR) · Kurona · Hiori · Ness · Kiyora · Yukimiya · Kunigami · Kaiser/Isagi (Tú)',
       redInfo:'Shidou · Rin PXG · Zantetsu · Charles · Nanase · Loki · Tokimitsu · Karasu + Portero'
+    },
+    // === SEGUNDA SELECCIÓN (minis modo historia) ===
+    second3v3: {
+      id:'second3v3', name:'SEGUNDA SELECCIÓN · 3 VS 3',
+      story: { order:1, requires:null },
+      blueLabel:'ISAGI · NAGI · BACHIRA', redLabel:'RIN · TOKIMITSU · ARYU',
+      blueHeroes:['isagi','nagi','bachira'],
+      redRivals:['rin','tokimitsu','aryu'],
+      blueInfo:'Isagi · Nagi · Bachira + Gagamaru',
+      redInfo:'Rin · Tokimitsu · Aryu + Portero',
+      forcedHero:'isagi',
+      duration:120,
+      // Fixed formations for the small story teams (position fraction of the
+      // own half for blue, mirrored for red). The goalkeepers are always
+      // Gagamaru and a rival GK, so the story teams are (N field + GK).
+      blueSlots:[
+        {key:'isagi', role:'FWD', x:0.76, y:0.50},
+        {key:'nagi', role:'MID', x:0.50, y:0.32},
+        {key:'bachira', role:'MID', x:0.50, y:0.68}
+      ],
+      redSlots:[
+        {key:'rin', role:'FWD', x:0.76, y:0.50},
+        {key:'tokimitsu', role:'MID', x:0.50, y:0.32},
+        {key:'aryu', role:'MID', x:0.50, y:0.68}
+      ]
+    },
+    second2v2: {
+      id:'second2v2', name:'SEGUNDA SELECCIÓN · 2 VS 2',
+      story: { order:2, requires:'second3v3' },
+      blueLabel:'ISAGI · NAGI', redLabel:'BAROU · NARUHAYA',
+      blueHeroes:['isagi','nagi'],
+      redRivals:['barou','naruhaya'],
+      blueInfo:'Isagi · Nagi + Gagamaru',
+      redInfo:'Barou · Naruhaya + Portero',
+      forcedHero:'isagi',
+      duration:120,
+      blueSlots:[
+        {key:'isagi', role:'FWD', x:0.72, y:0.50},
+        {key:'nagi', role:'MID', x:0.40, y:0.50}
+      ],
+      redSlots:[
+        {key:'barou', role:'FWD', x:0.72, y:0.50},
+        {key:'naruhaya', role:'MID', x:0.40, y:0.50}
+      ]
     }
+  };
+  // Story mode: ordered chapters that unlock one after the previous is won.
+  const STORY = {
+    id:'secondSelection',
+    name:'SEGUNDA SELECCIÓN',
+    tagline:'Solo el delantero que sobreviva seguirá en Blue Lock.',
+    chapters: [
+      {
+        matchId:'second3v3',
+        order:1,
+        size:'3 VS 3',
+        requires:null,
+        brief:'Isagi, Nagi y Bachira se enfrentan a Rin, Tokimitsu y Aryu en el primer duelo de la Segunda Selección.'
+      },
+      {
+        matchId:'second2v2',
+        order:2,
+        size:'2 VS 2',
+        requires:'second3v3',
+        brief:'Con Isagi y Nagi, el capítulo final enfrenta a Barou y Naruhaya.'
+      }
+    ]
   };
   const MATCH_ORDER = ['japan','pxg'];
 
@@ -149,6 +217,7 @@
     RIVAL_ROLE_OVERRIDES,
     MATCHES,
     MATCH_ORDER,
+    STORY,
     FIELD,
     AREA,
     SMALL_AREA,
