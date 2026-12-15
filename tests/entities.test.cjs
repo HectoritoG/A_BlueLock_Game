@@ -366,7 +366,8 @@ test('Naruhaya is faster off the ball and vanishes to steal on contact', () => {
   runtime.G.players = [naruhaya, carrier];
 
   naruhaya.update(1 / 60);
-  assert.ok(naruhaya.speed > naruhaya.charData.speed, 'he must be faster without the ball');
+  assert.ok(Math.abs(naruhaya.speed - constants.NARUHAYA_OFFBALL_SPEED * naruhaya.charData.speed) < 1e-6,
+    'off-ball speed must use the tuned multiplier');
 
   assert.equal(naruhaya.useAbility(), true);
   assert.ok(naruhaya.invisibleTimer > 0, 'the ability must make him invisible');

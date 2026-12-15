@@ -55,6 +55,8 @@ test('every story roster references known heroes and rivals', () => {
   }
   assert.ok(constants.RIVALS.naruhaya, 'NARUHAYA must exist');
   assert.equal(constants.RIVALS.naruhaya.name, 'NARUHAYA');
+  assert.equal(constants.RIVALS.naruhaya.active, 'Off ball movements');
+  assert.ok(constants.NARUHAYA_OFFBALL_SPEED < 1.2, 'the off-ball boost must stay modest');
   // The first chapter is reversed: Rin's side is playable, Isagi's side is rival.
   for(const hk of ['rin', 'tokimitsu', 'aryu']) assert.ok(constants.HEROES[hk], 'playable hero ' + hk);
   for(const rk of ['isagi', 'nagi', 'bachira']) assert.ok(constants.RIVALS[rk], 'rival ' + rk);

@@ -31,7 +31,7 @@
     karasu: { name:'KARASU', passive:'Tactician', active:'Crow Defense', awakenName:'Absolute Crow', color:'#b14aed', num:'03', speed:3.8, ballControl:1.4, passPower:2.4, passAccuracy:2.6, shotPower:2.0, shotAccuracy:2.2, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:7.0, awakenDuration:8.0 },
     otoya: { name:'OTOYA', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#ff69b4', num:'09', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
     reo: { name:'REO', passive:'Chameleon', active:'Copycat', awakenName:'Perfect Copy', color:'#b14aed', num:'07', speed:4.0, ballControl:1.5, passPower:2.4, passAccuracy:2.4, shotPower:2.6, shotAccuracy:2.4, size:1.0, dribbleStyle:'precise', activeDuration:2.0, activeCooldown:8.0, awakenDuration:8.0 },
-    naruhaya: { name:'NARUHAYA', passive:'Phantom Stepper', active:'Phantom Pass', awakenName:'Perfect Phantom', color:'#9ad1d4', num:'12', speed:4.1, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:6.0, awakenDuration:8.0 },
+    naruhaya: { name:'NARUHAYA', passive:'Phantom Stepper', active:'Off ball movements', awakenName:'Perfect Phantom', color:'#9ad1d4', num:'12', speed:4.1, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:6.0, awakenDuration:8.0 },
     // The reversed first chapter puts these heroes on the rival team.
     isagi: { name:'ISAGI', passive:'Spatial Awareness', active:'Direct Shot', awakenName:'World\'s Best', color:'#4fc3f7', num:'11', speed:3.9, ballControl:1.3, passPower:1.8, passAccuracy:1.7, shotPower:1.3, shotAccuracy:1.5, size:1.0, dribbleStyle:'calculated', activeDuration:1.0, activeCooldown:11.0, awakenDuration:8.0 },
     nagi: { name:'NAGI', passive:'Perfect Trap', active:'Trap', awakenName:'Genius Trap', color:'#b14aed', num:'07', speed:3.6, ballControl:2.5, passPower:1.2, passAccuracy:1.2, shotPower:1.5, shotAccuracy:1.4, size:1.05, dribbleStyle:'sticky', activeDuration:1.5, activeCooldown:8.0, awakenDuration:8.0 },
@@ -126,6 +126,8 @@
   // Story rivals always play at the "legendary" level, whatever difficulty the
   // player picked in the menu (only the story chapters use this policy).
   const STORY_DIFFICULTY = 'legendary';
+  // Naruhaya gets only a small speed edge while he is not carrying the ball.
+  const NARUHAYA_OFFBALL_SPEED = 1.12;
   // Story mode: ordered chapters that unlock one after the previous is won.
   const STORY = {
     id:'secondSelection',
@@ -228,6 +230,7 @@
     MATCH_ORDER,
     STORY,
     STORY_DIFFICULTY,
+    NARUHAYA_OFFBALL_SPEED,
     FIELD,
     AREA,
     SMALL_AREA,

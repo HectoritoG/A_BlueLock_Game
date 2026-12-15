@@ -30,6 +30,7 @@
       NAGI_GRACE_BONUS,
       DIFFICULTY,
       STORY_DIFFICULTY,
+      NARUHAYA_OFFBALL_SPEED,
       MAX_PARTICLES
     } = runtime.constants;
     const {
@@ -581,7 +582,7 @@ class Player {
     // Naruhaya is a phantom off the ball: he runs faster until he takes control
     // of it. Set the speed absolutely every frame so it never compounds.
     if(this.charKey === 'naruhaya' && this.charData){
-      this.speed = this.charData.speed * (this.hasBall ? 1 : 1.25);
+      this.speed = this.charData.speed * (this.hasBall ? 1 : NARUHAYA_OFFBALL_SPEED);
     }
     if(this.tackleCd > 0) this.tackleCd -= dt * (this.isAwakened && (this.charKey === 'isagi' || this.heroKey === 'hiori' || this.heroKey === 'kurona') ? 1.4 : 1.0);
     if(this.activeCd > 0) this.activeCd -= dt;
