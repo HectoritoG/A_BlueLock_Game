@@ -19,7 +19,9 @@
     kunigami: { name:'KUNIGAMI', passive:'Power Forward', active:'Power Dash', awakenName:'Hero Shot', passiveDesc:'Disparos devastadores y embestidas potentes.', activeDesc:'Embiste con escudo hacia adelante.', awakenDesc:'Escudo reforzado y embestida más potente.', color:'#ff8c00', num:'22', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:8.0, awakenDuration:8.0, rarity:'SR' },
     kaiser: { name:'KAISER', passive:'Absolute Accuracy', active:'Ruta del Emperador', awakenName:'Ruta del Emperador: Zero', passiveDesc:'Sus disparos son devastadores y precisos.', activeDesc:'Sin balón: mini dash en zigzag con partículas rosa y azul. Si recibes el balón en 2s, disparas el Kaiser Impact. Con balón: Kaiser Impact directo.', awakenDesc:'Ruta mejorada: zigzag más rápido. Si recibes el balón en 2s, ejecutas el Kaiser Impact Zero. Con balón: dash + tiro curvo.', color:'#e040fb', num:'10', speed:4.1, ballControl:1.4, passPower:1.3, passAccuracy:1.5, shotPower:2.0, shotAccuracy:1.8, size:1.0, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:8.0, awakenDuration:10.0, rarity:'SSR' },
     ness: { name:'NESS', passive:'Precision Dribble', active:'World Class Pass', awakenName:'World Class Awakening', passiveDesc:'Regate preciso y pases de clase mundial.', activeDesc:'Pase no interceptable al compañero. Reinicia su cooldown y pasas a controlarlo.', awakenDesc:'Pase no interceptable que despierta al compañero en vez de reiniciar su cooldown; pasas a controlarlo.', color:'#4488ff', num:'14', speed:3.9, ballControl:1.8, passPower:2.2, passAccuracy:2.4, shotPower:1.2, shotAccuracy:1.3, size:1.0, dribbleStyle:'precise', activeDuration:1.5, activeCooldown:7.0, awakenDuration:8.0, rarity:'SR' },
-    kiyora: { name:'KIYORA', passive:'Agile Steps', active:'Breakdance Spin', awakenName:'Breakdance Storm', passiveDesc:'Esquiva natural y aceleración superior.', activeDesc:'Con balón: giro breakdance que aturde a los rivales cercanos, pasa y da velocidad x1.3. Sin balón: rechaza el balón solo si un rival lo tiene y aturde 1.8s.', awakenDesc:'Aturdimiento aumentado y velocidad x1.4 por 2s.', color:'#00e5a0', num:'15', speed:4.7, ballControl:1.7, passPower:1.6, passAccuracy:1.6, shotPower:1.2, shotAccuracy:1.2, size:0.95, dribbleStyle:'speed', activeDuration:2.0, activeCooldown:9.0, awakenDuration:8.0, rarity:'SR' }
+    kiyora: { name:'KIYORA', passive:'Agile Steps', active:'Breakdance Spin', awakenName:'Breakdance Storm', passiveDesc:'Esquiva natural y aceleración superior.', activeDesc:'Con balón: giro breakdance que aturde a los rivales cercanos, pasa y da velocidad x1.3. Sin balón: rechaza el balón solo si un rival lo tiene y aturde 1.8s.', awakenDesc:'Aturdimiento aumentado y velocidad x1.4 por 2s.', color:'#00e5a0', num:'15', speed:4.7, ballControl:1.7, passPower:1.6, passAccuracy:1.6, shotPower:1.2, shotAccuracy:1.2, size:0.95, dribbleStyle:'speed', activeDuration:2.0, activeCooldown:9.0, awakenDuration:8.0, rarity:'SR' },
+    aryu: { name:'ARYU', passive:'Aerial Reach', active:'Graceful Tackle', awakenName:'Perfect Steal', passiveDesc:'Alto y con gran dominio aéreo: intercepta balones y tiros cercanos.', activeDesc:'Intercepta balones cercanos con su largo alcance y sale con un mini dash.', awakenDesc:'Alcance aéreo mayor y mini dash más potente.', color:'#ff66aa', num:'05', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.25, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0, rarity:'SR' },
+    tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', passiveDesc:'Embiste potente que abre huecos.', activeDesc:'Empuja y aturde a los rivales cercanos y gana un escudo contra tacleadas.', awakenDesc:'Embestida y escudo más largos.', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0, rarity:'SR' }
   };
 
   const RIVALS = {
@@ -29,7 +31,11 @@
     karasu: { name:'KARASU', passive:'Tactician', active:'Crow Defense', awakenName:'Absolute Crow', color:'#b14aed', num:'03', speed:3.8, ballControl:1.4, passPower:2.4, passAccuracy:2.6, shotPower:2.0, shotAccuracy:2.2, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:7.0, awakenDuration:8.0 },
     otoya: { name:'OTOYA', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#ff69b4', num:'09', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
     reo: { name:'REO', passive:'Chameleon', active:'Copycat', awakenName:'Perfect Copy', color:'#b14aed', num:'07', speed:4.0, ballControl:1.5, passPower:2.4, passAccuracy:2.4, shotPower:2.6, shotAccuracy:2.4, size:1.0, dribbleStyle:'precise', activeDuration:2.0, activeCooldown:8.0, awakenDuration:8.0 },
-    naruhaya: { name:'NARUHAYA', passive:'Phantom Stepper', active:'Invisible Steal', awakenName:'Perfect Phantom', color:'#9ad1d4', num:'12', speed:4.1, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:6.0, awakenDuration:8.0 },
+    naruhaya: { name:'NARUHAYA', passive:'Phantom Stepper', active:'Phantom Pass', awakenName:'Perfect Phantom', color:'#9ad1d4', num:'12', speed:4.1, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:6.0, awakenDuration:8.0 },
+    // The reversed first chapter puts these heroes on the rival team.
+    isagi: { name:'ISAGI', passive:'Spatial Awareness', active:'Direct Shot', awakenName:'World\'s Best', color:'#4fc3f7', num:'11', speed:3.9, ballControl:1.3, passPower:1.8, passAccuracy:1.7, shotPower:1.3, shotAccuracy:1.5, size:1.0, dribbleStyle:'calculated', activeDuration:1.0, activeCooldown:11.0, awakenDuration:8.0 },
+    nagi: { name:'NAGI', passive:'Perfect Trap', active:'Trap', awakenName:'Genius Trap', color:'#b14aed', num:'07', speed:3.6, ballControl:2.5, passPower:1.2, passAccuracy:1.2, shotPower:1.5, shotAccuracy:1.4, size:1.05, dribbleStyle:'sticky', activeDuration:1.5, activeCooldown:8.0, awakenDuration:8.0 },
+    bachira: { name:'BACHIRA', passive:'Monster Dribble', active:'Scissors Dribble', awakenName:'Elastic Sombrero', color:'#ffd700', num:'08', speed:4.3, ballControl:1.7, passPower:1.2, passAccuracy:1.2, shotPower:1.2, shotAccuracy:1.2, size:1.0, dribbleStyle:'zigzag', activeDuration:2.5, activeCooldown:14.0, awakenDuration:8.0 },
     rin: { name:'RIN', passive:'Precision Striker', active:'Pulverize', awakenName:'Pulverize Curve', color:'#2dd4a8', num:'10', speed:4.0, ballControl:1.2, passPower:1.2, passAccuracy:1.2, shotPower:1.7, shotAccuracy:1.7, size:1.0, dribbleStyle:'aggressive', activeDuration:2.0, activeCooldown:9.0, awakenDuration:12.0 },
     kunigami: { name:'KUNIGAMI', passive:'Power Forward', active:'Power Dash', awakenName:'Hero Shot', color:'#ff8c00', num:'22', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
     barou: { name:'BAROU', passive:'Center Shot King', active:'Charging King', awakenName:'Tyrant King', color:'#ffd700', num:'04', speed:3.9, ballControl:1.4, passPower:1.6, passAccuracy:1.6, shotPower:3.6, shotAccuracy:3.2, size:1.1, dribbleStyle:'aggressive', activeDuration:2.2, activeCooldown:5.5, awakenDuration:10.0 },
@@ -76,25 +82,25 @@
     second3v3: {
       id:'second3v3', name:'SEGUNDA SELECCIÓN · 3 VS 3',
       story: { order:1, requires:null },
-      blueLabel:'ISAGI · NAGI · BACHIRA', redLabel:'RIN · TOKIMITSU · ARYU',
-      blueHeroes:['isagi','nagi','bachira'],
-      redRivals:['rin','tokimitsu','aryu'],
-      blueInfo:'Isagi · Nagi · Bachira + Gagamaru',
-      redInfo:'Rin · Tokimitsu · Aryu + Portero',
-      forcedHero:'isagi',
+      blueLabel:'RIN · TOKIMITSU · ARYU', redLabel:'ISAGI · NAGI · BACHIRA',
+      blueHeroes:['rin','tokimitsu','aryu'],
+      redRivals:['isagi','nagi','bachira'],
+      blueInfo:'Rin · Tokimitsu · Aryu + Gagamaru (Tú controlas a Rin)',
+      redInfo:'Isagi · Nagi · Bachira + Portero',
+      forcedHero:'rin',
       duration:120,
       // Fixed formations for the small story teams (position fraction of the
       // own half for blue, mirrored for red). The goalkeepers are always
       // Gagamaru and a rival GK, so the story teams are (N field + GK).
       blueSlots:[
-        {key:'isagi', role:'FWD', x:0.76, y:0.50},
-        {key:'nagi', role:'MID', x:0.50, y:0.32},
-        {key:'bachira', role:'MID', x:0.50, y:0.68}
-      ],
-      redSlots:[
         {key:'rin', role:'FWD', x:0.76, y:0.50},
         {key:'tokimitsu', role:'MID', x:0.50, y:0.32},
         {key:'aryu', role:'MID', x:0.50, y:0.68}
+      ],
+      redSlots:[
+        {key:'isagi', role:'FWD', x:0.76, y:0.50},
+        {key:'nagi', role:'MID', x:0.50, y:0.32},
+        {key:'bachira', role:'MID', x:0.50, y:0.68}
       ]
     },
     second2v2: {
@@ -117,9 +123,9 @@
       ]
     }
   };
-  // Story rivals always play at the "hard" level, whatever difficulty the
+  // Story rivals always play at the "legendary" level, whatever difficulty the
   // player picked in the menu (only the story chapters use this policy).
-  const STORY_DIFFICULTY = 'hard';
+  const STORY_DIFFICULTY = 'legendary';
   // Story mode: ordered chapters that unlock one after the previous is won.
   const STORY = {
     id:'secondSelection',
@@ -131,14 +137,14 @@
         order:1,
         size:'3 VS 3',
         requires:null,
-        brief:'Isagi, Nagi y Bachira se enfrentan a Rin, Tokimitsu y Aryu en el primer duelo de la Segunda Selección.'
+        brief:'Rin, Tokimitsu y Aryu (tú controlas a Rin) se enfrentan a Isagi, Nagi y Bachira en el primer duelo de la Segunda Selección.'
       },
       {
         matchId:'second2v2',
         order:2,
         size:'2 VS 2',
         requires:'second3v3',
-        brief:'Con Isagi y Nagi, el capítulo final enfrenta a Barou y Naruhaya.'
+        brief:'Con Isagi y Nagi, el capítulo final enfrenta a Barou y Naruhaya. Naruhaya pasa a Barou y desaparece.'
       }
     ]
   };
@@ -187,7 +193,7 @@
 
   const BLUE_ROLES = {
     isagi:'FWD', rin:'FWD', kaiser:'FWD',
-    kurona:'MID', hiori:'MID',
+    kurona:'MID', hiori:'MID', tokimitsu:'MID', aryu:'MID',
     nagi:'DEF', bachira:'DEF', chigiri:'DEF', yukimiya:'DEF',
     ness:'DEF', kunigami:'DEF', kiyora:'DEF'
   };

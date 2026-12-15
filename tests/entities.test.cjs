@@ -377,3 +377,41 @@ test('Naruhaya is faster off the ball and vanishes to steal on contact', () => {
   assert.equal(naruhaya.invisibleTimer, 0, 'the steal ends the invisibility');
   assert.equal(naruhaya.speed, naruhaya.charData.speed, 'carrying the ball drops the speed boost');
 });
+
+test('Naruhaya passes to Barou before vanishing', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const naruhaya = new Player(100, 400, 'red', 'hero', 'naruhaya', 'MID');
+  const barou = new Player(500, 400, 'red', 'hero', 'barou', 'FWD');
+  runtime.G.players = [naruhaya, barou];
+  ball.owner = naruhaya; ball.state = 'owned'; naruhaya.hasBall = true;
+
+  assert.equal(naruhaya.useAbility(), true);
+  assert.equal(naruhaya.hasBall, false, 'he must give the ball away');
+  assert.equal(ball.state, 'pass');
+  assert.equal(ball.passTarget, barou);
+  assert.ok(naruhaya.invisibleTimer > 0, 'he vanishes after the pass');
+});
+
+test('blue Tokimitsu and Aryu keep their kits on the playable side', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  runtime.G.ball = new Ball();
+  const tokimitsu = new Player(100, 400, 'blue', 'hero', 'tokimitsu', 'MID');
+  const aryu = new Player(300, 400, 'blue', 'hero', 'aryu', 'MID');
+  const rival = new Player(130, 400, 'red', 'hero', 'isagi', 'MID');
+  runtime.G.players = [tokimitsu, aryu, rival];
+
+  assert.equal(tokimitsu.useAbility(), true);
+  assert.ok(tokimitsu.shieldTimer > 0, 'blue Tokimitsu gets the shield too');
+
+  runtime.G.ball.state = 'shot';
+  runtime.G.ball.x = aryu.x + 80;
+  runtime.G.ball.y = aryu.y;
+  runtime.G.ball.z = 40;
+  runtime.G.ball.vx = -20;
+  assert.equal(aryu.useAbility(), true);
+  assert.equal(runtime.G.ball.owner, aryu, 'blue Aryu claims aerial balls too');
+});

@@ -116,7 +116,7 @@ class Ball {
         case 'ninja': this.dribbleOffset.x = Math.cos(this.dribblePhase * 3) * 7; this.dribbleOffset.y = Math.sin(this.dribblePhase * 4) * 5; break;
         default: this.dribbleOffset.x = Math.cos(this.dribblePhase) * 4; this.dribbleOffset.y = Math.sin(this.dribblePhase) * 4;
       }
-      const bachiraSombrero = o.heroKey === 'bachira' && o.bachiraCombo && o.bachiraComboPhase === 2;
+      const bachiraSombrero = o.charKey === 'bachira' && o.bachiraCombo && o.bachiraComboPhase === 2;
       const saeHeelLift = o.rivalKey === 'sae' && o.saeCombo && o.saeComboPhase === 1;
       const targetX = o.x + offX + this.dribbleOffset.x + (bachiraSombrero ? o.bachiraVisualX : 0) + (saeHeelLift ? o.saeVisualX : 0);
       const targetY = o.y + offY + this.dribbleOffset.y + (bachiraSombrero ? o.bachiraVisualY : 0) + (saeHeelLift ? o.saeVisualY : 0);
@@ -296,7 +296,7 @@ class Ball {
     // activates Graceful Tackle, which widens it even more.
     if((this.state === 'shot' || this.state === 'free') && this.z < 70 && !this.shidouGuaranteed && !this.saeGuaranteed){
       for(const p of G.players){
-        if(p.rivalKey !== 'aryu' || p.stunTimer > 0 || p.aryuReachCd > 0) continue;
+        if(p.charKey !== 'aryu' || p.stunTimer > 0 || p.aryuReachCd > 0) continue;
         if(this.lastShooter && this.lastShooter.team === p.team) continue; // never stop his own shot
         const reach = PLAYER_R * p.size + BALL_R + (p.interceptActive > 0 ? (p.isAwakened ? 150 : 110) : 55);
         if(dist(this, p) < reach){
@@ -322,7 +322,7 @@ class Ball {
           if(p.stunTimer > 0 || p.freezeTimer > 0 || (p.nagiCharge > 0 && p.team !== this.team)) continue;
           const d = dist(this, p);
           let controlRange = PLAYER_R * p.size + BALL_R + 4;
-          if(p.heroKey === 'nagi') controlRange += 10;
+          if(p.charKey === 'nagi') controlRange += 10;
           if(p.rivalKey === 'sae') controlRange += 5;
           if(d >= controlRange) continue;
           let canControl = speed < interceptSpeed;
@@ -353,9 +353,9 @@ class Ball {
     if(this.lastPasser && this.lastPasser.team !== player.team){ this.lastPasser = null; this.lastPassTime = 0; }
     const prevOwnerKey = prevTeam ? (prevTeam.heroKey || prevTeam.rivalKey || null) : null; const prevNagiCharging = prevTeam && prevTeam.nagiCharge > 0;
     const turnover = !!prevTeam && prevTeam !== player.team;
-    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.heroKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
+    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
     this.lastTouch = player; this.lastTouchTeam = player.team; this.lastTouchTime = performance.now();
-  if(player.heroKey === 'isagi' && player.isagiAutoTimer > 0) player.isagiAutoPending = true;
+  if(player.charKey === 'isagi' && player.isagiAutoTimer > 0) player.isagiAutoPending = true;
   // KAISER: receiving the ball during Emperor's Route arms an automatic Kaiser Impact.
   if(player.heroKey === 'kaiser' && player.kaiserRouteShotTimer > 0){
     player.kaiserRouteShotTimer = 0;
@@ -368,7 +368,7 @@ class Ball {
   }
   // NAGI: catching the ball during Trap's off-ball dash stuns nearby rivals
   // and fires the normal Trap Shot.
-  if(player.heroKey === 'nagi' && player.nagiTrapDash > 0){
+  if(player.charKey === 'nagi' && player.nagiTrapDash > 0){
     player.nagiTrapDash = 0;
     player.nagiOffBallShot = true;
     player.nagiSkullShot = false;
@@ -478,8 +478,8 @@ class Ball {
     spawnParticles(shooter.x, shooter.y, isAbility ? (shooter.heroKey ? HEROES[shooter.heroKey].color : RIVALS[shooter.rivalKey].color) : '#ffaa00', 12);
     G.cameraShake = isAbility ? 8 : 0;
     for(let i=0; i<5; i++){ G.trails.push({x:this.x, y:this.y, z:this.z, life:0.5, maxLife:0.5, color: isAbility ? (shooter.heroKey ? HEROES[shooter.heroKey].color : RIVALS[shooter.rivalKey].color) : '#ffaa00'}); }
-    this.nagiAwakened = shooter.isAwakened && shooter.heroKey === 'nagi';
-    this.isagiAwakened = shooter.isAwakened && shooter.heroKey === 'isagi';
+    this.nagiAwakened = shooter.isAwakened && shooter.charKey === 'nagi';
+    this.isagiAwakened = shooter.isAwakened && shooter.charKey === 'isagi';
     this.shidouShot = shooter.rivalKey === 'shidou' && isAbility;
     if(this.isagiAwakened){
       G.illusions = [
@@ -580,10 +580,10 @@ class Player {
   update(dt){
     // Naruhaya is a phantom off the ball: he runs faster until he takes control
     // of it. Set the speed absolutely every frame so it never compounds.
-    if(this.rivalKey === 'naruhaya' && this.charData){
+    if(this.charKey === 'naruhaya' && this.charData){
       this.speed = this.charData.speed * (this.hasBall ? 1 : 1.25);
     }
-    if(this.tackleCd > 0) this.tackleCd -= dt * (this.isAwakened && (this.heroKey === 'isagi' || this.heroKey === 'hiori' || this.heroKey === 'kurona') ? 1.4 : 1.0);
+    if(this.tackleCd > 0) this.tackleCd -= dt * (this.isAwakened && (this.charKey === 'isagi' || this.heroKey === 'hiori' || this.heroKey === 'kurona') ? 1.4 : 1.0);
     if(this.activeCd > 0) this.activeCd -= dt;
     if(this.activeTimer > 0) this.activeTimer -= dt;
     if(this.kiyoraSpinTimer > 0){
@@ -675,7 +675,7 @@ class Player {
       if(this.pendingShot <= 0){
         this.pendingShot = 0;
         if(this.hasBall) this.doShoot(true);
-        else if(this.heroKey === 'nagi'){ this.nagiFakeCount = 0; this.nagiSkullShot = false; this.nagiOffBallShot = false; }
+        else if(this.charKey === 'nagi'){ this.nagiFakeCount = 0; this.nagiSkullShot = false; this.nagiOffBallShot = false; }
       }
     }
     if(this.kaiserRouteTimer > 0){
@@ -699,7 +699,7 @@ class Player {
         const d = dist(this, owner);
         if(d < PLAYER_R * (this.size + owner.size) + 18){
           const blocked = owner.activeTimer > 0 || owner.shieldTimer > 0 || owner.receiveImmunity > 0 ||
-            (owner.nagiCharge > 0 && owner.heroKey === 'nagi') ||
+            (owner.nagiCharge > 0 && owner.charKey === 'nagi') ||
             (owner.nagiCharge > 0 && owner.heroKey === 'rin' && owner.isAwakened);
           if(!blocked){
             owner.hasBall = false;
@@ -724,7 +724,7 @@ class Player {
     if(this.nagiCharge > 0){
       // Check if any opponent is trying to steal — trigger fake volley feint
       let feintTriggered = false;
-      if(this.heroKey === 'nagi' && !this.nagiOffBallShot){
+      if(this.charKey === 'nagi' && !this.nagiOffBallShot){
         for(const opp of G.players){
           if(opp.team === this.team) continue;
           const d = dist(this, opp);
@@ -817,7 +817,7 @@ class Player {
       if(rng() < 0.5) spawnParticles(this.x, this.y, '#ff00ff', 1);
       if(this.awakeningTimer <= 0){
         this.isAwakened = false;
-        if(this.heroKey === 'nagi'){ this.nagiFakeCount = 0; this.nagiSkullShot = false; }
+        if(this.charKey === 'nagi'){ this.nagiFakeCount = 0; this.nagiSkullShot = false; }
         if(this.charKey === 'gagamaru') this.size = 1.5; 
       }
     } else {
@@ -1045,20 +1045,20 @@ class Player {
       spawnParticles(this.x, this.y, '#ff8c00', 2);
       for(const opp of G.players){
         if(opp.team === this.team || !opp.hasBall) continue;
-        if(opp.nagiCharge > 0 && opp.heroKey === 'nagi'){
+        if(opp.nagiCharge > 0 && opp.charKey === 'nagi'){
           this.tackleActive = 0;
           opp.nagiFakeVolley(this);
           return;
         }
         if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 8){
           let chance = 0.85 - opp.ballControl * 0.05;
-          if(opp.activeTimer > 0 && opp.heroKey === 'bachira' && opp.isAwakened) chance = 0;
+          if(opp.activeTimer > 0 && opp.charKey === 'bachira' && opp.isAwakened) chance = 0;
           if(opp.bachiraBallImmune > 0) chance = 0; // Bachira combo immune
           if(opp.saeBallImmune > 0) chance = 0; // Sae Divine Destruction combo immune
           if(opp.rivalKey === 'barou' && opp.activeTimer > 0) chance = 0; 
           if(opp.shieldTimer > 0) chance = 0; // Shield blocks tackles 
           if(opp.receiveImmunity > 0) chance = 0; // Brief immunity after receiving the ball
-          if(opp.nagiCharge > 0 && opp.heroKey === 'nagi') chance = 0; // Nagi charge immune
+          if(opp.nagiCharge > 0 && opp.charKey === 'nagi') chance = 0; // Nagi charge immune
           if(opp.nagiCharge > 0 && opp.heroKey === 'rin' && opp.isAwakened) chance = 0; // Awakened Rin time-freeze charge immune
           if(rng() < chance){
             opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff88', 15);
@@ -1073,7 +1073,7 @@ class Player {
 
     // NARUHAYA: while invisible (or inside his active window) he steals the
     // ball instantly on contact with the carrier.
-    if(this.rivalKey === 'naruhaya' && (this.invisibleTimer > 0 || this.activeTimer > 0) && !this.hasBall){
+    if(this.charKey === 'naruhaya' && (this.invisibleTimer > 0 || this.activeTimer > 0) && !this.hasBall){
       for(const opp of G.players){
         if(opp.team === this.team || !opp.hasBall) continue;
         if(opp.receiveImmunity > 0 || opp.shieldTimer > 0 || opp.isControlImmune()) continue;
@@ -1108,7 +1108,7 @@ class Player {
       if(this.heroKey === 'chigiri' || this.heroKey === 'kurona' || this.rivalKey === 'shidou'){
         for(const opp of G.players){
           if(opp.team === this.team || !opp.hasBall) continue;
-          if(opp.nagiCharge > 0 && opp.heroKey === 'nagi') continue; // Nagi charge immune
+          if(opp.nagiCharge > 0 && opp.charKey === 'nagi') continue; // Nagi charge immune
           if(opp.nagiCharge > 0 && opp.heroKey === 'rin' && opp.isAwakened) continue; // Awakened Rin time-freeze charge immune
           if(opp.receiveImmunity > 0) continue; // Brief immunity after receiving the ball
           if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 6){ opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff00', 12); break; }
@@ -1135,7 +1135,7 @@ class Player {
     }
     // Aryu reads shots the same way but with his long reach: he steps into
     // the trajectory while his graceful tackle window is open.
-    if(this.rivalKey === 'aryu' && this.interceptActive > 0 && G.ball.state === 'shot' && G.ball.z < 70){
+    if(this.charKey === 'aryu' && this.interceptActive > 0 && G.ball.state === 'shot' && G.ball.z < 70){
       const goingToOurGoal = (this.team === 'red' && G.ball.vx < -1) || (this.team === 'blue' && G.ball.vx > 1);
       if(goingToOurGoal){
         const len = Math.hypot(G.ball.vx, G.ball.vy);
@@ -1249,15 +1249,15 @@ class Player {
   isControlImmune(){
     // Only awakened Bachira's combo is control-immune. His base ability just
     // cleanses existing control effects on activation.
-    return this.heroKey === 'bachira' && this.isAwakened && (this.bachiraCombo || this.bachiraBallImmune > 0);
+    return this.charKey === 'bachira' && this.isAwakened && (this.bachiraCombo || this.bachiraBallImmune > 0);
   }
 
   useAbility(){
     if(this.activeCd > 0 || !this.charKey) return false;
-    if(this.heroKey === 'nagi' && this.nagiVolleyLock > 0) return false;
+    if(this.charKey === 'nagi' && this.nagiVolleyLock > 0) return false;
     const config = this.getConfig(); if(!config) return false;
     // Habilidades de disparo/regate necesitan balón; las de movimiento/defensa no.
-    const needsBall = ['rin','bachira','hiori','ness','kurona'].includes(this.heroKey);
+    const needsBall = ['rin','bachira','hiori','ness','kurona'].includes(this.charKey);
     if(needsBall && !this.hasBall) return false;
     if(this.heroKey === 'kiyora'){
       if(this.hasBall){
@@ -1273,16 +1273,16 @@ class Player {
       nessTarget = this.findNessPassTarget();
       if(!nessTarget){ showAbilityNotif('SIN RECEPTOR', config.color); return false; }
     }
-    const offBallNagiTrap = this.heroKey === 'nagi' && !this.hasBall;
+    const offBallNagiTrap = this.charKey === 'nagi' && !this.hasBall;
     this.activeTimer = config.activeDuration;
     // Awakened Nagi keeps the on-ball ability ready until the fourth fake volley
     // fires the Five Stage Volley. The off-ball Trap dash is a separate entry,
     // so it does start the cooldown even while awakened.
-    this.activeCd = (this.heroKey === 'nagi' && this.isAwakened && !offBallNagiTrap) ? 0 : config.activeCooldown;
+    this.activeCd = (this.charKey === 'nagi' && this.isAwakened && !offBallNagiTrap) ? 0 : config.activeCooldown;
     if(this.heroKey !== 'kaiser' && this.rivalKey !== 'sae' && !offBallNagiTrap) showAbilityNotif((this.isAwakened ? 'AWAKENED ' : '') + config.active, this.isAwakened ? '#ff00ff' : config.color);
     audio.ability();
     
-    if(this.heroKey === 'bachira'){
+    if(this.charKey === 'bachira'){
       // BACHIRA: Scissors Dribble (Normal) / Elastic Sombrero Combo (Awakened)
       // Both forms cleanse control effects on activation. Only the awakened
       // combo keeps immunity afterward.
@@ -1375,7 +1375,7 @@ class Player {
       showAbilityNotif(this.isAwakened ? 'PHANTOM FEINT x3!' : 'LA BOBA!', this.isAwakened ? '#ff00ff' : config.color);
       audio.ability();
     }
-    else if(this.heroKey === 'nagi'){
+    else if(this.charKey === 'nagi'){
       if(!this.hasBall){
         // Off-ball Trap: dash toward the ball. Catching it during the dash
         // stuns nearby rivals and fires the normal Trap Shot.
@@ -1432,7 +1432,7 @@ class Player {
       }
       this.doShoot(true);
     }
-    else if(this.heroKey === 'isagi'){
+    else if(this.charKey === 'isagi'){
       // ISAGI: Off-ball ability.
       // 1) If a loose ball is very close, fire the base Direct Shot immediately.
       // 2) Otherwise, arm the automatic shot for the next reception.
@@ -1706,7 +1706,7 @@ class Player {
             if(owner.activeTimer > 0) stealChance = 0;
             if(owner.shieldTimer > 0) stealChance = 0;
             if(owner.receiveImmunity > 0) stealChance = 0;
-            if(owner.nagiCharge > 0 && owner.heroKey === 'nagi') stealChance = 0; // Nagi charge immune
+            if(owner.nagiCharge > 0 && owner.charKey === 'nagi') stealChance = 0; // Nagi charge immune
             if(owner.nagiCharge > 0 && owner.heroKey === 'rin' && owner.isAwakened) stealChance = 0; // Awakened Rin time-freeze charge immune
             if(rng() < stealChance){
               owner.hasBall = false; G.ball.beOwnedBy(this);
@@ -1845,7 +1845,7 @@ class Player {
       for(const p of G.players){ if(p.team === this.team && dist(this, p) < 200){ p.slowTimer = 0; p.kuronaSlowTimer = 0; } }
       spawnParticles(this.x, this.y, '#ff4444', 15);
     }
-    else if(this.rivalKey === 'aryu'){
+    else if(this.charKey === 'aryu'){
       // GRACEFUL TACKLE: open the long aerial reach and grab a ball that is
       // already close, then flow straight into a mini dash.
       this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 1.6 : 1.0);
@@ -1991,7 +1991,7 @@ class Player {
       }
       audio.ability();
     }
-    else if(this.rivalKey === 'tokimitsu'){
+    else if(this.charKey === 'tokimitsu'){
       // SHIELD CHARGE: bulldoze past nearby rivals and keep a shield that
       // blocks their tackles for a few seconds.
       const dashDir = (Math.hypot(this.vx, this.vy) > 0.5) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
@@ -2019,9 +2019,21 @@ class Player {
       showAbilityNotif(this.isAwakened ? 'HERO SHIELD!' : 'SHIELD CHARGE!', this.isAwakened ? '#ff00ff' : '#44aa44');
       audio.ability();
     }
-    else if(this.rivalKey === 'naruhaya'){
-      // INVISIBLE STEAL: vanish for the active window. While invisible he is
-      // faster off the ball and takes it instantly on contact (Player.update).
+    else if(this.charKey === 'naruhaya'){
+      // PHANTOM PASS: lay the ball off to Barou, then vanish. While invisible
+      // he is faster off the ball and steals it on contact (Player.update).
+      const barou = G.players.find(p => p.team === this.team && p !== this && p.charKey === 'barou');
+      let passed = false;
+      if(this.hasBall && barou){
+        passed = true;
+        const ang = angleTo(this, barou);
+        G.ball.shoot(this, 14, ang, 0, 0, true);
+        G.ball.state = 'pass';
+        G.ball.uninterceptablePass = false;
+        G.ball.perfectHoming = true;
+        G.ball.passTarget = barou;
+        this.hasBall = false;
+      }
       this.invisibleTimer = Math.max(this.invisibleTimer, this.isAwakened ? config.awakenDuration * 0.75 : config.activeDuration);
       const carrier = G.ball && G.ball.owner;
       if(carrier && carrier.team !== this.team && dist(this, carrier) < 220){
@@ -2029,7 +2041,7 @@ class Player {
         this.vx += Math.cos(ang) * 8; this.vy += Math.sin(ang) * 8;
       }
       spawnParticles(this.x, this.y, '#9ad1d4', 24);
-      showAbilityNotif(this.isAwakened ? 'PERFECT PHANTOM!' : 'INVISIBLE STEAL!', '#9ad1d4');
+      showAbilityNotif(passed ? 'PHANTOM PASS!' : (this.isAwakened ? 'PERFECT PHANTOM!' : 'INVISIBLE STEAL!'), '#9ad1d4');
       audio.ability();
     }
     else if(this.rivalKey === 'zantetsu'){
@@ -2071,9 +2083,9 @@ class Player {
 
   doShoot(isAbility = false, charge = 1){
     if(!this.hasBall) return;
-    const isNagiSkullShot = this.heroKey === 'nagi' && this.isAwakened && this.nagiSkullShot;
-    const isNagiOffBallShot = this.heroKey === 'nagi' && this.nagiOffBallShot;
-    if(this.heroKey === 'nagi' && this.isAwakened && !isNagiSkullShot) this.nagiFakeCount = 0;
+    const isNagiSkullShot = this.charKey === 'nagi' && this.isAwakened && this.nagiSkullShot;
+    const isNagiOffBallShot = this.charKey === 'nagi' && this.nagiOffBallShot;
+    if(this.charKey === 'nagi' && this.isAwakened && !isNagiSkullShot) this.nagiFakeCount = 0;
     const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
     const goalY = FIELD.y + FIELD.h/2;
     let angle = angleTo(this, {x:goalX, y:goalY});
@@ -2112,7 +2124,7 @@ class Player {
         power = this.isAwakened ? 22 : 18;
         height = 2;
       }
-      else if(this.heroKey === 'nagi'){ 
+      else if(this.charKey === 'nagi'){ 
         if(this.isAwakened && !isNagiOffBallShot){
           if(isNagiSkullShot){
             // FIVE STAGE VOLLEY: seek the corner like the normal trap shot, but keep awakened power
@@ -2146,7 +2158,7 @@ class Player {
           }
         }
       } 
-      else if(this.heroKey === 'isagi'){ const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper'); if(gk){ const topAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 - GOAL_W/2 + 20}); const botAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 + GOAL_W/2 - 20}); angle = Math.abs(topAng - angle) < Math.abs(botAng - angle) ? topAng : botAng; } power = 18; height = 3; curve = 0; }
+      else if(this.charKey === 'isagi'){ const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper'); if(gk){ const topAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 - GOAL_W/2 + 20}); const botAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 + GOAL_W/2 - 20}); angle = Math.abs(topAng - angle) < Math.abs(botAng - angle) ? topAng : botAng; } power = 18; height = 3; curve = 0; }
       else if(this.heroKey === 'kaiser'){
         if(this.isAwakened){
           // AWAKENED: Curved shot toward far post (uses rinCurved homing)
@@ -2259,7 +2271,7 @@ class Player {
       let score = alignment * 15 - d * 0.04;
       const adv = this.team === 'blue' ? (m.x - this.x) : (this.x - m.x); score += adv * 0.08;
       for(const opp of G.players){ if(opp.team === this.team) continue; if(dist(m, opp) < 55) score -= 5; }
-      if(this.heroKey === 'isagi' || this.heroKey === 'hiori') score += 5;
+      if(this.charKey === 'isagi' || this.heroKey === 'hiori') score += 5;
       if(this.rivalKey === 'sae') score += 5;
       if(score > bestScore){ bestScore = score; best = m; }
     }

@@ -626,7 +626,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261214b</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261214c</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -822,26 +822,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261214b"></script>
-<script src="./game/core/math.js?v=20261214b"></script>
-<script src="./game/core/rng.js?v=20261214b"></script>
-<script src="./game/core/match-state.js?v=20261214b"></script>
-<script src="./game/core/loop.js?v=20261214b"></script>
-<script src="./game/entities.js?v=20261214b"></script>
-<script src="./game/render/entities.js?v=20261214b"></script>
-<script src="./game/ai.js?v=20261214b"></script>
-<script src="./game/audio/sfx.js?v=20261214b"></script>
-<script src="./game/session/local-session.js?v=20261214b"></script>
-<script src="./game/ui/hud.js?v=20261214b"></script>
-<script src="./game/input/input.js?v=20261214b"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261214b"></script>
-<script src="./game/net/protocol.js?v=20261214b"></script>
-<script src="./game/net/mqtt.js?v=20261214b"></script>
-<script src="./game/net/transport.js?v=20261214b"></script>
-<script src="./game/net/room.js?v=20261214b"></script>
-<script src="./game/net/snapshot.js?v=20261214b"></script>
-<script src="./game/net/interpolation.js?v=20261214b"></script>
-<script src="./game/ui/lobby.js?v=20261214b"></script>
+<script src="./game/core/constants.js?v=20261214c"></script>
+<script src="./game/core/math.js?v=20261214c"></script>
+<script src="./game/core/rng.js?v=20261214c"></script>
+<script src="./game/core/match-state.js?v=20261214c"></script>
+<script src="./game/core/loop.js?v=20261214c"></script>
+<script src="./game/entities.js?v=20261214c"></script>
+<script src="./game/render/entities.js?v=20261214c"></script>
+<script src="./game/ai.js?v=20261214c"></script>
+<script src="./game/audio/sfx.js?v=20261214c"></script>
+<script src="./game/session/local-session.js?v=20261214c"></script>
+<script src="./game/ui/hud.js?v=20261214c"></script>
+<script src="./game/input/input.js?v=20261214c"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261214c"></script>
+<script src="./game/net/protocol.js?v=20261214c"></script>
+<script src="./game/net/mqtt.js?v=20261214c"></script>
+<script src="./game/net/transport.js?v=20261214c"></script>
+<script src="./game/net/room.js?v=20261214c"></script>
+<script src="./game/net/snapshot.js?v=20261214c"></script>
+<script src="./game/net/interpolation.js?v=20261214c"></script>
+<script src="./game/ui/lobby.js?v=20261214c"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -2332,7 +2332,7 @@ function updateAI(player, dt){
   const teamHasBall = (G.ball.owner && G.ball.owner.team === player.team) || ourPassInFlight;
   const passIncoming = G.ball.state === 'pass' && G.ball.passTarget === player;
   // ISAGI AI: keep Direct Shot armed when he is dangerous in the rival area.
-  if(player.heroKey === 'isagi' && !player.hasBall && player.activeCd <= 0 && player.aiTimer <= 0){
+  if(player.charKey === 'isagi' && !player.hasBall && player.activeCd <= 0 && player.aiTimer <= 0){
     const passIncoming = G.ball.state === 'pass' && G.ball.passTarget === player;
     const looseBallNear = G.ball.state === 'free' && dist(player, G.ball) < 150;
     const inRivalArea = player.team === 'blue'
@@ -2600,22 +2600,24 @@ function handleBallOwner(player, dt, goalX){
   }
 
   // Defensive story rivals do not need to be near the opposing goal to use
-  // their kit: Aryu claims balls, Naruhaya stalks carriers and Tokimitsu
-  // bulldozes anyone close to him.
+  // their kit: Aryu claims balls, Naruhaya passes to Barou and vanishes, and
+  // Tokimitsu bulldozes anyone close to him.
   if(player.activeCd <= 0 && player.aiTimer <= 0 && player.charKey){
-    const defAbMult = player.rivalKey ? DIFFICULTY[getEffectiveDifficulty()].rivalAbility : 1;
-    if(player.rivalKey === 'aryu'){
+    const defAbMult = player.rivalKey ? DIFFICULTY[getEffectiveDifficulty()].rivalAbility : (player.team === 'blue' && !player.isHuman ? 3.0 : 1);
+    if(player.charKey === 'aryu'){
       const ball = G.ball;
       const ballClose = ball && (ball.state === 'shot' || ball.state === 'free') && ball.z < 70 &&
         dist(player, ball) < 170 && !(ball.lastShooter && ball.lastShooter.team === player.team);
       const carrier = G.players.some(p => p.team !== player.team && p.hasBall && dist(player, p) < 140);
       if((ballClose || carrier) && Math.random() < 0.35 * defAbMult){ player.useAbility(); player.aiTimer = 0.8; return; }
     }
-    if(player.rivalKey === 'naruhaya'){
+    if(player.charKey === 'naruhaya'){
+      const barou = G.players.some(p => p.team === player.team && p.charKey === 'barou');
       const carrier = G.players.some(p => p.team !== player.team && p.hasBall && dist(player, p) < 190);
-      if(Math.random() < (carrier ? 0.45 : 0.06) * defAbMult){ player.useAbility(); player.aiTimer = 0.8; return; }
+      const chance = player.hasBall && barou ? 0.55 : (carrier ? 0.45 : 0.06);
+      if(Math.random() < chance * defAbMult){ player.useAbility(); player.aiTimer = 0.8; return; }
     }
-    if(player.rivalKey === 'tokimitsu'){
+    if(player.charKey === 'tokimitsu'){
       const crowd = G.players.some(p => p.team !== player.team && dist(player, p) < 170);
       if(crowd && Math.random() < 0.30 * defAbMult){ player.useAbility(); player.aiTimer = 0.9; return; }
     }
@@ -2630,17 +2632,17 @@ function handleBallOwner(player, dt, goalX){
       if(dToGoal < 140) chance = 0.25 * shootMult;
       if(dToGoal < 70) chance = 0.5 * shootMult;
       if(player.heroKey === 'rin') chance *= 2.5;
-      if(player.heroKey === 'isagi' && dToGoal < 300) chance *= 2;
+      if(player.charKey === 'isagi' && dToGoal < 300) chance *= 2;
       if(player.rivalKey === 'shidou') chance *= 3.5;
-      if(player.rivalKey === 'barou' || player.rivalKey === 'kunigami' || player.rivalKey === 'tokimitsu') chance *= 2.5;
+      if(player.rivalKey === 'barou' || player.rivalKey === 'kunigami' || player.charKey === 'tokimitsu') chance *= 2.5;
       if(player.rivalKey === 'rinpxg') chance *= 3.0;
     }
 
     if(player.activeCd <= 0 && player.charKey){
       const abMult = player.rivalKey ? DIFFICULTY[getEffectiveDifficulty()].rivalAbility : (allyAI ? 3.0 : 1.0);
       if(player.heroKey === 'rin' && dToGoal < 350){ if(Math.random() < 0.1 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
-      if(player.heroKey === 'nagi' && dToGoal < 240){ if(Math.random() < 0.08 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
-      if(player.heroKey === 'bachira'){
+      if(player.charKey === 'nagi' && dToGoal < 240){ if(Math.random() < 0.08 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(player.charKey === 'bachira'){
         const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < (allyAI ? 90 : 60));
         if(opps.length >= (allyAI ? 1 : 2) && Math.random() < 0.08 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; }
       }
@@ -2682,7 +2684,7 @@ function handleBallOwner(player, dt, goalX){
       if(player.rivalKey === 'karasu' && dToGoal < 500){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 120); if(opps.length >= 1 && Math.random() < 0.18 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'otoya' && dToGoal > 100){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 80); if(opps.length >= 1 && Math.random() < 0.18 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'snuffy' && dToGoal < 500){ if(Math.random() < 0.15 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
-      if(player.rivalKey === 'aryu'){ const opps = G.players.filter(p => p.team !== player.team && p.hasBall && dist(player, p) < 100); if(opps.length > 0 && Math.random() < 0.20 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(player.charKey === 'aryu'){ const opps = G.players.filter(p => p.team !== player.team && p.hasBall && dist(player, p) < 100); if(opps.length > 0 && Math.random() < 0.20 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'niko'){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 200); if(opps.length >= 2 && Math.random() < 0.12 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'donlorenzo'){ const opps = G.players.filter(p => p.team !== player.team && p.hasBall && dist(player, p) < 250); if(opps.length > 0 && Math.random() < 0.22 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'shiguma' && dToGoal < 500){ if(Math.random() < 0.05 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
@@ -2691,7 +2693,7 @@ function handleBallOwner(player, dt, goalX){
       if(player.rivalKey === 'loki' && dToGoal < 400){ if(Math.random() < 0.15 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'charles' && dToGoal > 200){ if(Math.random() < 0.30 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'nanase' && dToGoal > 150){ if(Math.random() < 0.45 * abMult){ player.useAbility(); player.aiTimer = 0.5; return; } }
-      if(player.rivalKey === 'tokimitsu' && dToGoal < 600){ if(Math.random() < 0.35 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(player.charKey === 'tokimitsu' && dToGoal < 600){ if(Math.random() < 0.35 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'zantetsu' && dToGoal > 100){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 80); if(opps.length >= 1 && Math.random() < 0.18 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
     }
     if(Math.random() < chance){ player.doShoot(); player.aiTimer = 1.0; return; } 
@@ -2740,7 +2742,7 @@ function handleBallOwner(player, dt, goalX){
   dir = normalize(dir); let speed = player.speed * 0.95;
   speed *= getSlowMultiplier(player);
   if(player.activeTimer > 0 && player.heroKey === 'chigiri') speed *= (player.isAwakened ? 1.7 : 1.3);
-  if(player.activeTimer > 0 && player.heroKey === 'bachira') speed *= 1.0; // No speed boost, only pushback
+  if(player.activeTimer > 0 && player.charKey === 'bachira') speed *= 1.0; // No speed boost, only pushback
   if(player.activeTimer > 0 && player.heroKey === 'kiyora') speed *= (player.isAwakened ? 1.4 : 1.3);
   speed *= getIsagiDirectShotSpeedMult(player);
   if(player.rivalKey === 'sae' && player.saeFlowTimer > 0) speed *= 1.35;
@@ -3114,7 +3116,7 @@ const AI_MOVE_ACCEL = 0.11;
 function moveToward(player, tx, ty, factor){ const dx = tx - player.x, dy = ty - player.y, d = Math.hypot(dx, dy); if(d > 4){ let speed = player.speed * factor * getIsagiDirectShotSpeedMult(player); if(player.rivalKey === 'sae' && player.saeFlowTimer > 0) speed *= 1.35; player.vx += (dx/d) * speed * AI_MOVE_ACCEL; player.vy += (dy/d) * speed * AI_MOVE_ACCEL; } }
 
 function getIsagiDirectShotSpeedMult(player){
-  return player && player.heroKey === 'isagi' && player.isagiAutoTimer > 0
+  return player && player.charKey === 'isagi' && player.isagiAutoTimer > 0
     ? (player.isAwakened ? 1.3 : 1.2)
     : 1;
 }
@@ -3208,7 +3210,7 @@ function getActivePlayer(){
 function switchHero(){ const current = getActivePlayer(); if(!current) return; const heroes = G.players.filter(p => p.team === 'blue' && p.type === 'hero'); const idx = heroes.indexOf(current); const next = heroes[(idx + 1) % heroes.length]; if(next) switchToHumanPlayer(next); }
 function switchToHumanPlayer(player){ if(!player || player.team !== 'blue' || player.type !== 'hero') return false; const current = getActivePlayer(); if(current === player){ G._cachedHuman = player; return true; } if(current){ current.cancelShotCharge(); current.isHuman = false; } player.isHuman = true; G._cachedHuman = player; updateHeroPanel(player); return true; }
 function updateHumanPlayer(dt){ const p = getActivePlayer(); if(!p) return; suppressControlEffects(p); if(p.stunTimer > 0 || p.nagiCharge > 0 || p.freezeTimer > 0 || p.kiyoraSpinTimer > 0) return; let mx = 0, my = 0; if(keys['KeyW'] || keys['ArrowUp'] || keys['_mW']) my -= 1; if(keys['KeyS'] || keys['ArrowDown'] || keys['_mS']) my += 1; if(keys['KeyA'] || keys['ArrowLeft'] || keys['_mA']) mx -= 1; if(keys['KeyD'] || keys['ArrowRight'] || keys['_mD']) mx += 1; if(mx !== 0 || my !== 0){ const l = Math.hypot(mx, my); mx /= l; my /= l; let speed = p.speed; if(p.activeTimer > 0 && p.heroKey === 'chigiri') speed *= (p.isAwakened ? 1.5 : 1.3);
-  if(p.activeTimer > 0 && p.heroKey === 'bachira') speed *= 1.0;
+  if(p.activeTimer > 0 && p.charKey === 'bachira') speed *= 1.0;
   if(p.activeTimer > 0 && p.heroKey === 'kiyora') speed *= (p.isAwakened ? 1.4 : 1.3); speed *= getIsagiDirectShotSpeedMult(p); if(p.rivalKey === 'sae' && p.saeFlowTimer > 0) speed *= 1.35; if(p.dashTimer > 0 && p.heroKey === 'yukimiya') speed *= 1.0; if(p.hasBall && p.heroKey !== 'bachira' && p.heroKey !== 'chigiri' && p.heroKey !== 'yukimiya' && p.heroKey !== 'kurona' && p.heroKey !== 'kiyora') speed *= 0.9; speed *= getSlowMultiplier(p); p.vx += mx * speed * HUMAN_MOVE_ACCEL; p.vy += my * speed * HUMAN_MOVE_ACCEL; } }
 
 function readGuestInput(){

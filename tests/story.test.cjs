@@ -13,21 +13,21 @@ test('Segunda Selección chapters are defined in order', () => {
   assert.equal(constants.STORY.chapters[1].requires, 'second3v3');
 });
 
-test('story rivals always use the hard difficulty profile', () => {
-  assert.equal(constants.STORY_DIFFICULTY, 'hard');
+test('story rivals always use the legendary difficulty profile', () => {
+  assert.equal(constants.STORY_DIFFICULTY, 'legendary');
   assert.ok(constants.DIFFICULTY[constants.STORY_DIFFICULTY].rivalAbility >
-    constants.DIFFICULTY.normal.rivalAbility, 'hard must be sharper than normal');
+    constants.DIFFICULTY.normal.rivalAbility, 'legendary must be sharper than normal');
   assert.ok(constants.DIFFICULTY[constants.STORY_DIFFICULTY].tactical >
-    constants.DIFFICULTY.normal.tactical, 'hard must press harder than normal');
+    constants.DIFFICULTY.hard.tactical, 'legendary must press harder than hard');
 });
 
 test('chapter 1 is the 3 vs 3 matchup', () => {
   const match = constants.MATCHES.second3v3;
   assert.ok(match, 'match second3v3 missing');
   assert.equal(match.story.order, 1);
-  assert.deepEqual(match.blueHeroes, ['isagi', 'nagi', 'bachira']);
-  assert.deepEqual(match.redRivals, ['rin', 'tokimitsu', 'aryu']);
-  assert.equal(match.forcedHero, 'isagi');
+  assert.deepEqual(match.blueHeroes, ['rin', 'tokimitsu', 'aryu']);
+  assert.deepEqual(match.redRivals, ['isagi', 'nagi', 'bachira']);
+  assert.equal(match.forcedHero, 'rin');
   assert.ok(match.duration > 0);
 });
 
@@ -55,6 +55,9 @@ test('every story roster references known heroes and rivals', () => {
   }
   assert.ok(constants.RIVALS.naruhaya, 'NARUHAYA must exist');
   assert.equal(constants.RIVALS.naruhaya.name, 'NARUHAYA');
+  // The first chapter is reversed: Rin's side is playable, Isagi's side is rival.
+  for(const hk of ['rin', 'tokimitsu', 'aryu']) assert.ok(constants.HEROES[hk], 'playable hero ' + hk);
+  for(const rk of ['isagi', 'nagi', 'bachira']) assert.ok(constants.RIVALS[rk], 'rival ' + rk);
 });
 
 test('story matches define fixed slot lists', () => {

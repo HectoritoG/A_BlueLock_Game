@@ -101,15 +101,15 @@ The host is the authoritative simulation, so it is the page that has to do the m
 
 The "Modo historia" button opens a story screen with the ordered chapters:
 
-- Chapter 1 — `second3v3`: Isagi, Nagi and Bachira vs Rin, Tokimitsu and Aryu (3 vs 3).
+- Chapter 1 — `second3v3`: Rin, Tokimitsu and Aryu (playable, Rin is the starting hero) vs Isagi, Nagi and Bachira (3 vs 3).
 - Chapter 2 — `second2v2`: Isagi and Nagi vs Barou and Naruhaya (2 vs 2).
 
 Rules:
 
 - Chapter 1 is always available; chapter 2 unlocks only after chapter 1 is won (blue score higher).
 - Each chapter uses a fixed team roster and formation (`blueSlots`/`redSlots` in `MATCHES`). The goalkeepers stay Gagamaru and a rival GK, so each story team is (N field players + GK).
-- The starting hero is fixed to Isagi (`forcedHero`).
+- The starting hero is fixed per chapter (`forcedHero`): Rin in chapter 1, Isagi in chapter 2.
 - Each chapter has its own duration (`match.duration`, 120 s for both).
 - Progress is stored in `localStorage` under `bluelockStoryProgress`; the end screen says `CONTINUAR` and reopens the story screen after a won chapter.
-- Story rivals always use the `hard` profile (`STORY_DIFFICULTY`), no matter which difficulty is picked in the menu. Normal matches keep the menu choice.
-- Rival kits featured in the story: Aryu is tall with a long aerial reach, claims nearby loose balls/shots and follows with a short dash; Tokimitsu's Shield Charge pushes and stuns nearby rivals while giving him a tackle-blocking shield; Naruhaya runs faster without the ball and his Invisible Steal turns him invisible and strips the carrier on contact.
+- Story rivals always use the `legendary` profile (`STORY_DIFFICULTY`), no matter which difficulty is picked in the menu. Normal matches keep the menu choice.
+- Rival kits featured in the story (they work for both teams): Aryu is tall with a long aerial reach, claims nearby loose balls/shots and follows with a short dash; Tokimitsu's Shield Charge pushes and stuns nearby rivals while giving him a tackle-blocking shield; Naruhaya runs faster without the ball, his Phantom Pass lays the ball off to Barou and then he turns invisible and strips the carrier on contact.

@@ -128,7 +128,7 @@
         }
       }
 
-      if(player.heroKey === 'isagi' && player.isagiAutoTimer > 0){
+      if(player.charKey === 'isagi' && player.isagiAutoTimer > 0){
         const armedPulse = 0.55 + Math.sin(Date.now() * 0.014) * 0.25;
         ctx.strokeStyle = player.isAwakened ? `rgba(255,0,255,${armedPulse})` : `rgba(79,195,247,${armedPulse})`;
         ctx.lineWidth = 3;
@@ -233,7 +233,7 @@
       ctx.font = 'bold 13px Orbitron'; ctx.textAlign = 'center';
       ctx.fillText(player.getName(), screenX, drawY - r - 15);
 
-      if(player.heroKey === 'nagi' && player.isAwakened && player.nagiFakeCount > 0){
+      if(player.charKey === 'nagi' && player.isAwakened && player.nagiFakeCount > 0){
         ctx.fillStyle = '#00e5ff';
         ctx.font = 'bold 11px Orbitron';
         ctx.fillText('VOLLEY ' + player.nagiFakeCount + '/4', screenX, drawY - r - 30);
