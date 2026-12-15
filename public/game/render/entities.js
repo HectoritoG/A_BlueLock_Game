@@ -92,6 +92,8 @@
     }
 
     function drawPlayer(player) {
+      // Naruhaya's active ability makes him invisible while he stalks the ball.
+      if(player.invisibleTimer > 0) return;
       const screenX = (player.x + player.bachiraVisualX + player.saeVisualX) - camera.x, screenY = (player.y + player.bachiraVisualY + player.saeVisualY) - camera.y;
       if(screenX < -80 || screenX > (viewport.w / viewport.scale) + 80 || screenY < -80 || screenY > (viewport.h / viewport.scale) + 80) return;
 

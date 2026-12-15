@@ -307,3 +307,73 @@ test('player movement damping gives the same result at 60 Hz and 120 Hz', () => 
   const at120 = run(120);
   assert.ok(Math.abs(at60 - at120) < 0.02, 'player damping must not depend on the step rate');
 });
+
+test('Tokimitsu shield charge pushes nearby rivals and grants a shield', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const tokimitsu = new Player(100, 400, 'red', 'hero', 'tokimitsu', 'MID');
+  const rival = new Player(130, 400, 'blue', 'hero', 'isagi', 'MID');
+  runtime.G.players = [tokimitsu, rival];
+
+  assert.equal(tokimitsu.useAbility(), true);
+  assert.ok(tokimitsu.shieldTimer >= 2.5, 'the charge must grant a tackle-blocking shield');
+  assert.ok(Math.hypot(rival.vx, rival.vy) > 0, 'nearby rivals must be pushed away');
+  assert.ok(rival.stunTimer > 0, 'nearby rivals must be stunned by the charge');
+});
+
+test('Aryu claims nearby aerial balls with his long reach and mini dashes', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const aryu = new Player(100, 400, 'red', 'hero', 'aryu', 'MID');
+  runtime.G.players = [aryu];
+  ball.state = 'shot'; ball.x = 180; ball.y = 400; ball.z = 40; ball.vx = -20; ball.vy = 0;
+
+  assert.equal(aryu.useAbility(), true);
+  assert.equal(ball.owner, aryu, 'Graceful Tackle must claim a nearby aerial ball');
+  assert.equal(aryu.hasBall, true);
+  assert.ok(Math.hypot(aryu.vx, aryu.vy) > 5, 'claiming the ball must flow into a mini dash');
+  assert.ok(aryu.dashTimer > 0);
+});
+
+test('Aryu intercepts an aerial shot without using the ability', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const shooter = new Player(600, 400, 'blue', 'hero', 'isagi', 'FWD');
+  const aryu = new Player(240, 400, 'red', 'hero', 'aryu', 'MID');
+  runtime.G.players = [shooter, aryu];
+  ball.state = 'shot'; ball.x = 240; ball.y = 400; ball.z = 45; ball.vx = -12; ball.vy = 0;
+  ball.lastShooter = shooter;
+
+  ball.update(1 / 60);
+  assert.equal(ball.owner, aryu, 'Aryu must stop a high shot inside his reach');
+});
+
+test('Naruhaya is faster off the ball and vanishes to steal on contact', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const naruhaya = new Player(100, 400, 'red', 'hero', 'naruhaya', 'MID');
+  const carrier = new Player(140, 400, 'blue', 'hero', 'isagi', 'MID');
+  carrier.hasBall = true;
+  ball.owner = carrier; ball.state = 'owned';
+  runtime.G.players = [naruhaya, carrier];
+
+  naruhaya.update(1 / 60);
+  assert.ok(naruhaya.speed > naruhaya.charData.speed, 'he must be faster without the ball');
+
+  assert.equal(naruhaya.useAbility(), true);
+  assert.ok(naruhaya.invisibleTimer > 0, 'the ability must make him invisible');
+
+  naruhaya.update(1 / 60);
+  assert.equal(carrier.hasBall, false, 'contact must strip the carrier');
+  assert.equal(ball.owner, naruhaya);
+  assert.equal(naruhaya.invisibleTimer, 0, 'the steal ends the invisibility');
+  assert.equal(naruhaya.speed, naruhaya.charData.speed, 'carrying the ball drops the speed boost');
+});

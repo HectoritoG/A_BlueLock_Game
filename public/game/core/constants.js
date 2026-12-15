@@ -29,12 +29,12 @@
     karasu: { name:'KARASU', passive:'Tactician', active:'Crow Defense', awakenName:'Absolute Crow', color:'#b14aed', num:'03', speed:3.8, ballControl:1.4, passPower:2.4, passAccuracy:2.6, shotPower:2.0, shotAccuracy:2.2, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:7.0, awakenDuration:8.0 },
     otoya: { name:'OTOYA', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#ff69b4', num:'09', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
     reo: { name:'REO', passive:'Chameleon', active:'Copycat', awakenName:'Perfect Copy', color:'#b14aed', num:'07', speed:4.0, ballControl:1.5, passPower:2.4, passAccuracy:2.4, shotPower:2.6, shotAccuracy:2.4, size:1.0, dribbleStyle:'precise', activeDuration:2.0, activeCooldown:8.0, awakenDuration:8.0 },
-    naruhaya: { name:'NARUHAYA', passive:'Elegant Defense', active:'Perfect Steal', awakenName:'Perfect Steal', color:'#9ad1d4', num:'12', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0 },
+    naruhaya: { name:'NARUHAYA', passive:'Phantom Stepper', active:'Invisible Steal', awakenName:'Perfect Phantom', color:'#9ad1d4', num:'12', speed:4.1, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:6.0, awakenDuration:8.0 },
     rin: { name:'RIN', passive:'Precision Striker', active:'Pulverize', awakenName:'Pulverize Curve', color:'#2dd4a8', num:'10', speed:4.0, ballControl:1.2, passPower:1.2, passAccuracy:1.2, shotPower:1.7, shotAccuracy:1.7, size:1.0, dribbleStyle:'aggressive', activeDuration:2.0, activeCooldown:9.0, awakenDuration:12.0 },
     kunigami: { name:'KUNIGAMI', passive:'Power Forward', active:'Power Dash', awakenName:'Hero Shot', color:'#ff8c00', num:'22', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
     barou: { name:'BAROU', passive:'Center Shot King', active:'Charging King', awakenName:'Tyrant King', color:'#ffd700', num:'04', speed:3.9, ballControl:1.4, passPower:1.6, passAccuracy:1.6, shotPower:3.6, shotAccuracy:3.2, size:1.1, dribbleStyle:'aggressive', activeDuration:2.2, activeCooldown:5.5, awakenDuration:10.0 },
     snuffy: { name:'SNUFFY', passive:'Master Tactician', active:'Tactical Command', awakenName:'Absolute Command', color:'#ff4444', num:'10', speed:3.6, ballControl:1.5, passPower:2.2, passAccuracy:2.2, shotPower:2.0, shotAccuracy:2.0, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:8.0, awakenDuration:8.0 },
-    aryu: { name:'ARYU', passive:'Elegant Steal', active:'Graceful Tackle', awakenName:'Perfect Steal', color:'#ff66aa', num:'05', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.05, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0 },
+    aryu: { name:'ARYU', passive:'Aerial Reach', active:'Graceful Tackle', awakenName:'Perfect Steal', color:'#ff66aa', num:'05', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.25, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0 },
     niko: { name:'NIKO', passive:'Time Lag', active:'Time Stop', awakenName:'Eternal Lag', color:'#66ccff', num:'06', speed:3.7, ballControl:1.4, passPower:1.8, passAccuracy:1.8, shotPower:1.6, shotAccuracy:1.6, size:1.0, dribbleStyle:'tactical', activeDuration:2.0, activeCooldown:10.0, awakenDuration:8.0 },
     donlorenzo: { name:'D.LORENZO', passive:'Absolute Wall', active:'Iron Fortress', awakenName:'Impenetrable Wall', color:'#ffaa00', num:'03', speed:3.5, ballControl:1.3, passPower:1.8, passAccuracy:1.8, shotPower:1.8, shotAccuracy:1.8, size:1.15, dribbleStyle:'defensive', activeDuration:2.5, activeCooldown:6.0, awakenDuration:8.0 },
     shiguma: { name:'SHIGUMA', passive:'Basic Play', active:'Sprint', awakenName:'Full Sprint', color:'#888888', num:'08', speed:3.6, ballControl:1.1, passPower:1.2, passAccuracy:1.2, shotPower:1.2, shotAccuracy:1.2, size:1.0, dribbleStyle:'basic', activeDuration:2.0, activeCooldown:12.0, awakenDuration:8.0 },
@@ -43,7 +43,7 @@
     loki: { name:'LOKI', passive:'Wind God', active:'Phantom Sprint', awakenName:'Phantom God', color:'#00e5ff', num:'99', speed:5.5, ballControl:1.5, passPower:1.2, passAccuracy:1.2, shotPower:1.8, shotAccuracy:1.5, size:0.95, dribbleStyle:'speed', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
     charles: { name:'C.CHEVALIER', passive:'Genius Passer', active:'Laser Pass', awakenName:'Genius Laser', color:'#e0e060', num:'10', speed:3.8, ballControl:1.6, passPower:2.8, passAccuracy:3.0, shotPower:1.5, shotAccuracy:1.5, size:1.0, dribbleStyle:'tactical', activeDuration:1.0, activeCooldown:5.0, awakenDuration:8.0 },
     nanase: { name:'NANASE', passive:'Silent Assist', active:'Shield Pass', awakenName:'Perfect Shield Pass', color:'#88ccaa', num:'14', speed:4.0, ballControl:1.5, passPower:2.2, passAccuracy:2.4, shotPower:1.0, shotAccuracy:1.2, size:0.95, dribbleStyle:'tactical', activeDuration:0.8, activeCooldown:3.0, awakenDuration:8.0 },
-    tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Power Dash', awakenName:'Hero Shot', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
+    tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
     zantetsu: { name:'ZANTETSU', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#cccccc', num:'11', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 }
   };
 
@@ -117,6 +117,9 @@
       ]
     }
   };
+  // Story rivals always play at the "hard" level, whatever difficulty the
+  // player picked in the menu (only the story chapters use this policy).
+  const STORY_DIFFICULTY = 'hard';
   // Story mode: ordered chapters that unlock one after the previous is won.
   const STORY = {
     id:'secondSelection',
@@ -218,6 +221,7 @@
     MATCHES,
     MATCH_ORDER,
     STORY,
+    STORY_DIFFICULTY,
     FIELD,
     AREA,
     SMALL_AREA,

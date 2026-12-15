@@ -29,6 +29,7 @@
       TURNOVER_GRACE,
       NAGI_GRACE_BONUS,
       DIFFICULTY,
+      STORY_DIFFICULTY,
       MAX_PARTICLES
     } = runtime.constants;
     const {
@@ -42,6 +43,9 @@
     const G = runtime.G;
     const audio = runtime.audio || runtime.SFX;
     const rng = typeof runtime.rng === 'function' ? runtime.rng : () => Math.random();
+    // Story chapters force hard rivals even when the menu has another level
+    // selected. Everywhere else the menu difficulty still applies.
+    const difficulty = () => DIFFICULTY[G.storyMode ? STORY_DIFFICULTY : (G.difficulty || 'normal')];
     const {
       trackShot,
       trackPass,
@@ -286,6 +290,29 @@ class Ball {
       }
     }
 
+    // === ARYU: long reach + aerial dominance ===
+    // Unlike the normal trap check (z < 15), Aryu can claim balls and shots
+    // out of the air. His tall frame makes the reach generous even before he
+    // activates Graceful Tackle, which widens it even more.
+    if((this.state === 'shot' || this.state === 'free') && this.z < 70 && !this.shidouGuaranteed && !this.saeGuaranteed){
+      for(const p of G.players){
+        if(p.rivalKey !== 'aryu' || p.stunTimer > 0 || p.aryuReachCd > 0) continue;
+        if(this.lastShooter && this.lastShooter.team === p.team) continue; // never stop his own shot
+        const reach = PLAYER_R * p.size + BALL_R + (p.interceptActive > 0 ? (p.isAwakened ? 150 : 110) : 55);
+        if(dist(this, p) < reach){
+          this.beOwnedBy(p);
+          p.aryuMiniDash();
+          p.aryuReachCd = 1.5;
+          p.interceptActive = 0;
+          spawnParticles(p.x, p.y, '#ff66aa', 20);
+          G.cameraShake = Math.max(G.cameraShake || 0, 5);
+          showAbilityNotif('AERIAL INTERCEPT!', '#ff66aa');
+          audio.intercept();
+          return;
+        }
+      }
+    }
+
     if((this.state === 'free' || this.state === 'shot') && this.z < 15){
       // Guaranteed shots cannot be intercepted by field players
       if((this.shidouGuaranteed || this.saeGuaranteed) && this.state === 'shot') { /* skip interception */ }
@@ -371,7 +398,7 @@ class Ball {
     }
     else if(player.rivalKey === 'sae'){
       // Sae: Only auto-start Divine Destruction when the shot can reach the goal.
-      const abMult = DIFFICULTY[G.difficulty].rivalAbility;
+      const abMult = difficulty().rivalAbility;
       const goalX = player.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
       const dToGoal = Math.abs(player.x - goalX);
       const divineChance = player.isAwakened ? 1.0 : 0.65;
@@ -381,7 +408,7 @@ class Ball {
     }
     else if(player.rivalKey === 'shidou'){
       // Shidou: Use ability aggressively when getting ball
-      const abMult = DIFFICULTY[G.difficulty].rivalAbility;
+      const abMult = difficulty().rivalAbility;
       const goalX = player.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
       const dToGoal = Math.abs(player.x - goalX);
       if(dToGoal < 600 && rng() < 0.50 * abMult){
@@ -514,7 +541,9 @@ class Player {
     this.freezeTimer = 0;
     this.rinChargeDuration = 0.6;
     this.commandRun = 0; 
-    this.interceptActive = 0; 
+    this.interceptActive = 0;
+    this.aryuReachCd = 0;
+    this.invisibleTimer = 0; 
     this.gkRushTimer = 0;
     this.crowDefenseTimer = 0;
     this.speedBuff = 1;
@@ -549,6 +578,11 @@ class Player {
   getNum(){ if(this.heroKey) return HEROES[this.heroKey].num; if(this.rivalKey) return RIVALS[this.rivalKey].num; if(this.type === 'goalkeeper') return 'GK'; return this.team === 'blue' ? 'B' : 'R'; }
 
   update(dt){
+    // Naruhaya is a phantom off the ball: he runs faster until he takes control
+    // of it. Set the speed absolutely every frame so it never compounds.
+    if(this.rivalKey === 'naruhaya' && this.charData){
+      this.speed = this.charData.speed * (this.hasBall ? 1 : 1.25);
+    }
     if(this.tackleCd > 0) this.tackleCd -= dt * (this.isAwakened && (this.heroKey === 'isagi' || this.heroKey === 'hiori' || this.heroKey === 'kurona') ? 1.4 : 1.0);
     if(this.activeCd > 0) this.activeCd -= dt;
     if(this.activeTimer > 0) this.activeTimer -= dt;
@@ -620,6 +654,8 @@ class Player {
     if(this.nagiVolleyLock > 0) this.nagiVolleyLock = Math.max(0, this.nagiVolleyLock - dt);
     if(this.commandRun > 0) this.commandRun -= dt;
     if(this.interceptActive > 0) this.interceptActive -= dt;
+    if(this.aryuReachCd > 0) this.aryuReachCd -= dt;
+    if(this.invisibleTimer > 0) this.invisibleTimer -= dt;
     if(this.gkRushTimer > 0) this.gkRushTimer -= dt;
     if(this.shieldTimer > 0) this.shieldTimer -= dt;
     if(this.bachiraBallImmune > 0) this.bachiraBallImmune -= dt;
@@ -1035,6 +1071,28 @@ class Player {
       }
     }
 
+    // NARUHAYA: while invisible (or inside his active window) he steals the
+    // ball instantly on contact with the carrier.
+    if(this.rivalKey === 'naruhaya' && (this.invisibleTimer > 0 || this.activeTimer > 0) && !this.hasBall){
+      for(const opp of G.players){
+        if(opp.team === this.team || !opp.hasBall) continue;
+        if(opp.receiveImmunity > 0 || opp.shieldTimer > 0 || opp.isControlImmune()) continue;
+        if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 12){
+          opp.hasBall = false;
+          G.ball.beOwnedBy(this);
+          if(this.charData) this.speed = this.charData.speed; // off-ball boost drops immediately
+          this.invisibleTimer = 0;
+          this.activeTimer = 0;
+          spawnParticles(this.x, this.y, '#9ad1d4', 20);
+          showAbilityNotif('PHANTOM STEAL!', '#9ad1d4');
+          audio.intercept();
+          trackTackle(this);
+          addCombo(this.team, 'tackle', this.x, this.y);
+          return;
+        }
+      }
+    }
+
     if(this.activeTimer > 0){
       if(this.rivalKey === 'barou'){
         for(const p of G.players){
@@ -1075,6 +1133,31 @@ class Player {
         }
       }
     }
+    // Aryu reads shots the same way but with his long reach: he steps into
+    // the trajectory while his graceful tackle window is open.
+    if(this.rivalKey === 'aryu' && this.interceptActive > 0 && G.ball.state === 'shot' && G.ball.z < 70){
+      const goingToOurGoal = (this.team === 'red' && G.ball.vx < -1) || (this.team === 'blue' && G.ball.vx > 1);
+      if(goingToOurGoal){
+        const len = Math.hypot(G.ball.vx, G.ball.vy);
+        if(len > 0.5){
+          const nx = G.ball.vx / len, ny = G.ball.vy / len;
+          const rx = this.x - G.ball.x, ry = this.y - G.ball.y;
+          const along = Math.max(0, rx * nx + ry * ny);
+          moveToward(this, G.ball.x + nx * along, G.ball.y + ny * along, 1.5);
+        }
+      }
+    }
+  }
+
+  aryuMiniDash(){
+    // Short burst forward right after Aryu claims a ball with his long reach.
+    const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
+    const ang = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
+    const power = this.isAwakened ? 13 : 10;
+    this.vx += Math.cos(ang) * power;
+    this.vy += Math.sin(ang) * power;
+    this.dashTimer = Math.max(this.dashTimer, this.isAwakened ? 0.5 : 0.35);
+    spawnParticles(this.x, this.y, '#ff66aa', 10);
   }
 
   canTackle(){ return this.tackleCd <= 0 && this.stunTimer <= 0 && !this.hasBall && this.tackleActive <= 0; }
@@ -1763,9 +1846,22 @@ class Player {
       spawnParticles(this.x, this.y, '#ff4444', 15);
     }
     else if(this.rivalKey === 'aryu'){
+      // GRACEFUL TACKLE: open the long aerial reach and grab a ball that is
+      // already close, then flow straight into a mini dash.
+      this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 1.6 : 1.0);
       this.tackleCd = 2.0; this.tackleActive = 0.5;
+      const ball = G.ball;
+      if(ball && (ball.state === 'free' || ball.state === 'shot') && !ball.shidouGuaranteed && !ball.saeGuaranteed &&
+         ball.z < 70 && !(ball.lastShooter && ball.lastShooter.team === this.team) &&
+         dist(this, ball) < PLAYER_R * this.size + BALL_R + (this.isAwakened ? 150 : 110)){
+        ball.beOwnedBy(this);
+        this.aryuMiniDash();
+        this.aryuReachCd = 1.5;
+        this.interceptActive = 0;
+        showAbilityNotif('AERIAL STEAL!', '#ff66aa');
+      }
       const dashDir = (Math.hypot(this.vx, this.vy) > 0.1) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-      this.vx += dashDir.x * 25; this.vy += dashDir.y * 25;
+      this.vx += dashDir.x * 12; this.vy += dashDir.y * 12;
       spawnParticles(this.x, this.y, '#ff66aa', 12); audio.tackle();
     }
     else if(this.rivalKey === 'niko'){
@@ -1896,12 +1992,14 @@ class Player {
       audio.ability();
     }
     else if(this.rivalKey === 'tokimitsu'){
-      // Tokimitsu: Same as Kunigami rival (power dash + push + stun)
+      // SHIELD CHARGE: bulldoze past nearby rivals and keep a shield that
+      // blocks their tackles for a few seconds.
       const dashDir = (Math.hypot(this.vx, this.vy) > 0.5) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
       const dashSpeed = this.isAwakened ? 16 : 12;
       this.vx += dashDir.x * dashSpeed;
       this.vy += dashDir.y * dashSpeed;
       this.dashTimer = this.activeTimer;
+      this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
       const pushRadius = this.isAwakened ? 200 : 160;
       for(const p of G.players){
         if(p.team === this.team) continue;
@@ -1918,7 +2016,20 @@ class Player {
       }
       G.cameraShake = 10;
       spawnParticles(this.x, this.y, '#44aa44', 35);
-      showAbilityNotif(this.isAwakened ? 'HERO SHOT!' : 'POWER DASH!', this.isAwakened ? '#ff00ff' : '#44aa44');
+      showAbilityNotif(this.isAwakened ? 'HERO SHIELD!' : 'SHIELD CHARGE!', this.isAwakened ? '#ff00ff' : '#44aa44');
+      audio.ability();
+    }
+    else if(this.rivalKey === 'naruhaya'){
+      // INVISIBLE STEAL: vanish for the active window. While invisible he is
+      // faster off the ball and takes it instantly on contact (Player.update).
+      this.invisibleTimer = Math.max(this.invisibleTimer, this.isAwakened ? config.awakenDuration * 0.75 : config.activeDuration);
+      const carrier = G.ball && G.ball.owner;
+      if(carrier && carrier.team !== this.team && dist(this, carrier) < 220){
+        const ang = angleTo(this, carrier);
+        this.vx += Math.cos(ang) * 8; this.vy += Math.sin(ang) * 8;
+      }
+      spawnParticles(this.x, this.y, '#9ad1d4', 24);
+      showAbilityNotif(this.isAwakened ? 'PERFECT PHANTOM!' : 'INVISIBLE STEAL!', '#9ad1d4');
       audio.ability();
     }
     else if(this.rivalKey === 'zantetsu'){

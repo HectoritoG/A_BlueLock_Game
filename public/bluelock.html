@@ -626,7 +626,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261214a</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261214b</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -822,30 +822,30 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261214a"></script>
-<script src="./game/core/math.js?v=20261214a"></script>
-<script src="./game/core/rng.js?v=20261214a"></script>
-<script src="./game/core/match-state.js?v=20261214a"></script>
-<script src="./game/core/loop.js?v=20261214a"></script>
-<script src="./game/entities.js?v=20261214a"></script>
-<script src="./game/render/entities.js?v=20261214a"></script>
-<script src="./game/ai.js?v=20261214a"></script>
-<script src="./game/audio/sfx.js?v=20261214a"></script>
-<script src="./game/session/local-session.js?v=20261214a"></script>
-<script src="./game/ui/hud.js?v=20261214a"></script>
-<script src="./game/input/input.js?v=20261214a"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261214a"></script>
-<script src="./game/net/protocol.js?v=20261214a"></script>
-<script src="./game/net/mqtt.js?v=20261214a"></script>
-<script src="./game/net/transport.js?v=20261214a"></script>
-<script src="./game/net/room.js?v=20261214a"></script>
-<script src="./game/net/snapshot.js?v=20261214a"></script>
-<script src="./game/net/interpolation.js?v=20261214a"></script>
-<script src="./game/ui/lobby.js?v=20261214a"></script>
+<script src="./game/core/constants.js?v=20261214b"></script>
+<script src="./game/core/math.js?v=20261214b"></script>
+<script src="./game/core/rng.js?v=20261214b"></script>
+<script src="./game/core/match-state.js?v=20261214b"></script>
+<script src="./game/core/loop.js?v=20261214b"></script>
+<script src="./game/entities.js?v=20261214b"></script>
+<script src="./game/render/entities.js?v=20261214b"></script>
+<script src="./game/ai.js?v=20261214b"></script>
+<script src="./game/audio/sfx.js?v=20261214b"></script>
+<script src="./game/session/local-session.js?v=20261214b"></script>
+<script src="./game/ui/hud.js?v=20261214b"></script>
+<script src="./game/input/input.js?v=20261214b"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261214b"></script>
+<script src="./game/net/protocol.js?v=20261214b"></script>
+<script src="./game/net/mqtt.js?v=20261214b"></script>
+<script src="./game/net/transport.js?v=20261214b"></script>
+<script src="./game/net/room.js?v=20261214b"></script>
+<script src="./game/net/snapshot.js?v=20261214b"></script>
+<script src="./game/net/interpolation.js?v=20261214b"></script>
+<script src="./game/ui/lobby.js?v=20261214b"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
-  HEROES, RIVALS, RIVAL_GK_NAMES, RIVAL_ROLE_OVERRIDES, MATCHES, MATCH_ORDER, STORY,
+  HEROES, RIVALS, RIVAL_GK_NAMES, RIVAL_ROLE_OVERRIDES, MATCHES, MATCH_ORDER, STORY, STORY_DIFFICULTY,
   FIELD, AREA, SMALL_AREA, PENALTY_SPOT, PENALTY_ARC_R, CENTER_CIRCLE_R, CORNER_ARC_R,
   GOAL_W, GOAL_DEPTH, PLAYER_R, BALL_R, MATCH_TIME,
   AWAKEN_CHARGE_EXTRA_TIME, SHOT_CHARGE_TIME, SAE_OFF_BALANCE_RANGE,
@@ -1545,6 +1545,10 @@ const G = session.state;
 G.netMode = 'local';
 G.localPlayerId = null;
 G.remoteGuestId = null;
+// Story chapters force hard rivals regardless of the menu difficulty.
+function getEffectiveDifficulty(){
+  return (MATCHES[G.selectedMatch] && MATCHES[G.selectedMatch].story) ? STORY_DIFFICULTY : G.difficulty;
+}
 const hud = window.BLHud.createHud({
   G,
   HEROES,
@@ -2255,7 +2259,7 @@ function updateAI(player, dt){
   // SAE OFF-BALL DEFENSE: Off Balance freezes the ball carrier so Sae can win the ball.
   if(player.rivalKey === 'sae' && !player.hasBall && player.activeCd <= 0 && player.aiTimer <= 0 && player.stunTimer <= 0 && player.freezeTimer <= 0){
     const owner = G.ball.owner;
-    if(owner && owner.team !== player.team && !owner.isControlImmune() && dist(player, owner) <= SAE_OFF_BALANCE_RANGE && Math.random() < 0.45 * DIFFICULTY[G.difficulty].rivalAbility){
+    if(owner && owner.team !== player.team && !owner.isControlImmune() && dist(player, owner) <= SAE_OFF_BALANCE_RANGE && Math.random() < 0.45 * DIFFICULTY[getEffectiveDifficulty()].rivalAbility){
       player.useAbility();
       player.aiTimer = 1.0;
     }
@@ -2265,7 +2269,7 @@ function updateAI(player, dt){
   if(player.rivalKey === 'sae' && !player.hasBall && player.activeCd <= 0 && player.aiTimer <= 0 && player.stunTimer <= 0 && player.freezeTimer <= 0){
     const owner = G.ball.owner;
     const teamHasBall = !!owner && owner.team === player.team;
-    if(teamHasBall && Math.random() < 0.05 * DIFFICULTY[G.difficulty].rivalAbility){
+    if(teamHasBall && Math.random() < 0.05 * DIFFICULTY[getEffectiveDifficulty()].rivalAbility){
       player.useAbility();
       player.aiTimer = 1.0;
     }
@@ -2274,7 +2278,7 @@ function updateAI(player, dt){
   // SAE AWAKENED ON-BALL: Divine Destruction is his default attacking move.
   if(player.rivalKey === 'sae' && player.isAwakened && player.hasBall && !player.saeCombo && player.activeCd <= 0 && player.aiTimer <= 0 && player.stunTimer <= 0 && player.freezeTimer <= 0){
     const dToGoal = Math.abs(player.x - goalX);
-    if(dToGoal < 1200 && Math.random() < 0.9 * DIFFICULTY[G.difficulty].rivalAbility){
+    if(dToGoal < 1200 && Math.random() < 0.9 * DIFFICULTY[getEffectiveDifficulty()].rivalAbility){
       player.useAbility();
       player.aiTimer = 1.5;
     }
@@ -2294,7 +2298,7 @@ function updateAI(player, dt){
       }
       let saveBonus = player.charKey === 'gagamaru' ? 0.08 : 0;
       // Difficulty: rival GK (red) saves more on hard/legendary; blue GK saves less (NERFED)
-      const diffMod = player.team === 'red' ? DIFFICULTY[G.difficulty].rivalGKSave : DIFFICULTY[G.difficulty].blueGKSave - 0.08;
+      const diffMod = player.team === 'red' ? DIFFICULTY[getEffectiveDifficulty()].rivalGKSave : DIFFICULTY[getEffectiveDifficulty()].blueGKSave - 0.08;
       let saveChance = clamp(0.85 - G.ball.shotPower * 0.04 + saveBonus + diffMod, 0.10, 0.90);
       
       if(G.ball.shidouShot) saveChance *= 0.35;
@@ -2384,7 +2388,7 @@ function updateTeamTactics(dt){
     ctx.oppGoalX = dir > 0 ? FIELD.x + FIELD.w : FIELD.x;
     ctx.ball.x = ball.x; ctx.ball.y = ball.y; ctx.ball.vx = ball.vx; ctx.ball.vy = ball.vy; ctx.ball.z = ball.z; ctx.ball.state = ball.state;
     ctx.lastTouchTeam = ball.lastTouchTeam || null;
-    ctx.aggression = team === 'red' ? (DIFFICULTY[G.difficulty].tactical || 1) : 1;
+    ctx.aggression = team === 'red' ? (DIFFICULTY[getEffectiveDifficulty()].tactical || 1) : 1;
     ctx.human = human;
     ctx.humanIsCarrier = !!(owner && owner.isHuman && owner.team === team);
     ctx.phase = owner ? (owner.team === team ? 'attack' : 'defend') : 'loose';
@@ -2595,6 +2599,28 @@ function handleBallOwner(player, dt, goalX){
     }
   }
 
+  // Defensive story rivals do not need to be near the opposing goal to use
+  // their kit: Aryu claims balls, Naruhaya stalks carriers and Tokimitsu
+  // bulldozes anyone close to him.
+  if(player.activeCd <= 0 && player.aiTimer <= 0 && player.charKey){
+    const defAbMult = player.rivalKey ? DIFFICULTY[getEffectiveDifficulty()].rivalAbility : 1;
+    if(player.rivalKey === 'aryu'){
+      const ball = G.ball;
+      const ballClose = ball && (ball.state === 'shot' || ball.state === 'free') && ball.z < 70 &&
+        dist(player, ball) < 170 && !(ball.lastShooter && ball.lastShooter.team === player.team);
+      const carrier = G.players.some(p => p.team !== player.team && p.hasBall && dist(player, p) < 140);
+      if((ballClose || carrier) && Math.random() < 0.35 * defAbMult){ player.useAbility(); player.aiTimer = 0.8; return; }
+    }
+    if(player.rivalKey === 'naruhaya'){
+      const carrier = G.players.some(p => p.team !== player.team && p.hasBall && dist(player, p) < 190);
+      if(Math.random() < (carrier ? 0.45 : 0.06) * defAbMult){ player.useAbility(); player.aiTimer = 0.8; return; }
+    }
+    if(player.rivalKey === 'tokimitsu'){
+      const crowd = G.players.some(p => p.team !== player.team && dist(player, p) < 170);
+      if(crowd && Math.random() < 0.30 * defAbMult){ player.useAbility(); player.aiTimer = 0.9; return; }
+    }
+  }
+
   if(dToGoal < abilityRange && player.aiTimer <= 0){
     let chance = 0;
     if(dToGoal < shootRange){
@@ -2611,7 +2637,7 @@ function handleBallOwner(player, dt, goalX){
     }
 
     if(player.activeCd <= 0 && player.charKey){
-      const abMult = player.rivalKey ? DIFFICULTY[G.difficulty].rivalAbility : (allyAI ? 3.0 : 1.0);
+      const abMult = player.rivalKey ? DIFFICULTY[getEffectiveDifficulty()].rivalAbility : (allyAI ? 3.0 : 1.0);
       if(player.heroKey === 'rin' && dToGoal < 350){ if(Math.random() < 0.1 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.heroKey === 'nagi' && dToGoal < 240){ if(Math.random() < 0.08 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.heroKey === 'bachira'){
@@ -2985,7 +3011,7 @@ function checkAikuIntercept(){
 
 // === KARASU & REO DEFENSIVE ABILITY TRIGGERS ===
 function checkDefensiveAbilities(){
-  const abMult = DIFFICULTY[G.difficulty].rivalAbility;
+  const abMult = DIFFICULTY[getEffectiveDifficulty()].rivalAbility;
   for(const p of G.players){
     if(p.team !== 'red' || p.activeCd > 0 || p.hasBall || p.isHuman || p.isRemoteHuman) continue;
     
@@ -3874,7 +3900,7 @@ function drawField(){
 }
 function drawGoal(x, y, side){ const gk = GOAL_W / 2; ctx.fillStyle = 'rgba(0,0,0,0.4)'; if(side === 'left'){ ctx.fillRect(x - GOAL_DEPTH, y - gk, GOAL_DEPTH, GOAL_W); } else { ctx.fillRect(x, y - gk, GOAL_DEPTH, GOAL_W); } ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1; if(side === 'left'){ for(let i = 0; i <= 8; i++){ ctx.beginPath(); ctx.moveTo(x - GOAL_DEPTH, y - gk + (GOAL_W/8)*i); ctx.lineTo(x, y - gk + (GOAL_W/8)*i); ctx.stroke(); } for(let i = 0; i <= 4; i++){ ctx.beginPath(); ctx.moveTo(x - GOAL_DEPTH + (GOAL_DEPTH/4)*i, y - gk); ctx.lineTo(x - GOAL_DEPTH + (GOAL_DEPTH/4)*i, y + gk); ctx.stroke(); } } else { for(let i = 0; i <= 8; i++){ ctx.beginPath(); ctx.moveTo(x, y - gk + (GOAL_W/8)*i); ctx.lineTo(x + GOAL_DEPTH, y - gk + (GOAL_W/8)*i); ctx.stroke(); } for(let i = 0; i <= 4; i++){ ctx.beginPath(); ctx.moveTo(x + (GOAL_DEPTH/4)*i, y - gk); ctx.lineTo(x + (GOAL_DEPTH/4)*i, y + gk); ctx.stroke(); } } const postColor = side === 'left' ? '#00d9ff' : '#ff2e63'; ctx.fillStyle = postColor; ctx.shadowColor = postColor; ctx.shadowBlur = 20; ctx.beginPath(); ctx.arc(x, y - gk, 7, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(x, y + gk, 7, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; }
 
-function drawMinimap(){ const mm = document.getElementById('minimap'); const mctx = mm.getContext('2d'); mctx.clearRect(0, 0, mm.width, mm.height); mctx.fillStyle = 'rgba(10,30,20,0.8)'; mctx.fillRect(0, 0, mm.width, mm.height); mctx.strokeStyle = 'rgba(255,255,255,0.3)'; mctx.lineWidth = 1; mctx.strokeRect(2, 2, mm.width - 4, mm.height - 4); mctx.beginPath(); mctx.moveTo(mm.width/2, 2); mctx.lineTo(mm.width/2, mm.height - 2); mctx.stroke(); mctx.fillStyle = '#00d9ff'; mctx.fillRect(0, mm.height/2 - 6, 3, 12); mctx.fillStyle = '#ff2e63'; mctx.fillRect(mm.width - 3, mm.height/2 - 6, 3, 12); for(const p of G.players){ const mx = (p.x / FIELD.w) * (mm.width - 4) + 2; const my = (p.y / FIELD.h) * (mm.height - 4) + 2; mctx.fillStyle = p.team === 'blue' ? '#00d9ff' : '#ff2e63'; mctx.beginPath(); mctx.arc(mx, my, p.hasBall ? 3 : 2, 0, Math.PI * 2); mctx.fill(); } if(G.ball){ const bx = (G.ball.x / FIELD.w) * (mm.width - 4) + 2; const by = (G.ball.y / FIELD.h) * (mm.height - 4) + 2; mctx.fillStyle = '#ffff00'; mctx.beginPath(); mctx.arc(bx, by, 2, 0, Math.PI * 2); mctx.fill(); } const camStart = (camX / FIELD.w) * (mm.width - 4) + 2; const camEnd = ((camX + W) / FIELD.w) * (mm.width - 4) + 2; mctx.strokeStyle = 'rgba(255,255,255,0.4)'; mctx.lineWidth = 1; mctx.strokeRect(camStart, 2, camEnd - camStart, mm.height - 4); }
+function drawMinimap(){ const mm = document.getElementById('minimap'); const mctx = mm.getContext('2d'); mctx.clearRect(0, 0, mm.width, mm.height); mctx.fillStyle = 'rgba(10,30,20,0.8)'; mctx.fillRect(0, 0, mm.width, mm.height); mctx.strokeStyle = 'rgba(255,255,255,0.3)'; mctx.lineWidth = 1; mctx.strokeRect(2, 2, mm.width - 4, mm.height - 4); mctx.beginPath(); mctx.moveTo(mm.width/2, 2); mctx.lineTo(mm.width/2, mm.height - 2); mctx.stroke(); mctx.fillStyle = '#00d9ff'; mctx.fillRect(0, mm.height/2 - 6, 3, 12); mctx.fillStyle = '#ff2e63'; mctx.fillRect(mm.width - 3, mm.height/2 - 6, 3, 12); for(const p of G.players){ if(p.invisibleTimer > 0) continue; const mx = (p.x / FIELD.w) * (mm.width - 4) + 2; const my = (p.y / FIELD.h) * (mm.height - 4) + 2; mctx.fillStyle = p.team === 'blue' ? '#00d9ff' : '#ff2e63'; mctx.beginPath(); mctx.arc(mx, my, p.hasBall ? 3 : 2, 0, Math.PI * 2); mctx.fill(); } if(G.ball){ const bx = (G.ball.x / FIELD.w) * (mm.width - 4) + 2; const by = (G.ball.y / FIELD.h) * (mm.height - 4) + 2; mctx.fillStyle = '#ffff00'; mctx.beginPath(); mctx.arc(bx, by, 2, 0, Math.PI * 2); mctx.fill(); } const camStart = (camX / FIELD.w) * (mm.width - 4) + 2; const camEnd = ((camX + W) / FIELD.w) * (mm.width - 4) + 2; mctx.strokeStyle = 'rgba(255,255,255,0.4)'; mctx.lineWidth = 1; mctx.strokeRect(camStart, 2, camEnd - camStart, mm.height - 4); }
 
 function triggerGoal(team){
   updateScoreUI();
@@ -3936,7 +3962,7 @@ function resetPlayerState(p){
   p.freezeTimer = 0; p.rinChargeDuration = 0.6;
   p.nagiFakeCount = 0; p.nagiSkullShot = false; p.nagiVolleyLock = 0;
   p.nagiTrapDash = 0; p.nagiOffBallShot = false;
-  p.commandRun = 0; p.interceptActive = 0; p.shieldTimer = 0;
+  p.commandRun = 0; p.interceptActive = 0; p.aryuReachCd = 0; p.invisibleTimer = 0; p.shieldTimer = 0;
   p.pendingShot = 0; p.shotCharge = 0; p.shotCharging = false; p.barouZigzag = false;
   p.kaiserRouteTimer = 0; p.kaiserRouteShotTimer = 0; p.kaiserRoutePhase = 0;
   p.isagiAutoTimer = 0; p.isagiAutoPending = false;
@@ -4090,7 +4116,7 @@ function createPlayers(){
     if(!guestPlayer) guestPlayer = G.players.find(p => p.team === 'red' && p.type === 'hero' && p.role === 'FWD') || null;
     if(!guestPlayer) guestPlayer = G.players.find(p => p.team === 'red' && p.type === 'hero') || null;
   }
-  const speedMult = DIFFICULTY[G.difficulty].rivalSpeed;
+  const speedMult = DIFFICULTY[getEffectiveDifficulty()].rivalSpeed;
   for(const p of G.players){
     if(p.team === 'red' && p.type === 'hero' && p !== guestPlayer) p.speed *= speedMult;
   }
@@ -4385,6 +4411,7 @@ function startGame(heroKey, options){
   const startOptions = options || {};
   const match = MATCHES[startOptions.matchId || G.selectedMatch] || MATCHES.japan;
   SFX.init(); SFX.resume();
+  G.storyMode = !!match.story;
   session.start({
     selectedHero: heroKey,
     selectedMatch: match ? match.id : undefined,
@@ -4418,6 +4445,7 @@ function startGuestMatch(payload){
   const data = payload || {};
   const settings = data.settings || {};
   const roster = data.roster || [];
+  G.storyMode = false;
   netRoom = data.room || netRoom;
   netRole = 'guest';
   netMatchReady = true;

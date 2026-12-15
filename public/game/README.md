@@ -111,3 +111,5 @@ Rules:
 - The starting hero is fixed to Isagi (`forcedHero`).
 - Each chapter has its own duration (`match.duration`, 120 s for both).
 - Progress is stored in `localStorage` under `bluelockStoryProgress`; the end screen says `CONTINUAR` and reopens the story screen after a won chapter.
+- Story rivals always use the `hard` profile (`STORY_DIFFICULTY`), no matter which difficulty is picked in the menu. Normal matches keep the menu choice.
+- Rival kits featured in the story: Aryu is tall with a long aerial reach, claims nearby loose balls/shots and follows with a short dash; Tokimitsu's Shield Charge pushes and stuns nearby rivals while giving him a tackle-blocking shield; Naruhaya runs faster without the ball and his Invisible Steal turns him invisible and strips the carrier on contact.

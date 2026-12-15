@@ -13,6 +13,14 @@ test('Segunda Selección chapters are defined in order', () => {
   assert.equal(constants.STORY.chapters[1].requires, 'second3v3');
 });
 
+test('story rivals always use the hard difficulty profile', () => {
+  assert.equal(constants.STORY_DIFFICULTY, 'hard');
+  assert.ok(constants.DIFFICULTY[constants.STORY_DIFFICULTY].rivalAbility >
+    constants.DIFFICULTY.normal.rivalAbility, 'hard must be sharper than normal');
+  assert.ok(constants.DIFFICULTY[constants.STORY_DIFFICULTY].tactical >
+    constants.DIFFICULTY.normal.tactical, 'hard must press harder than normal');
+});
+
 test('chapter 1 is the 3 vs 3 matchup', () => {
   const match = constants.MATCHES.second3v3;
   assert.ok(match, 'match second3v3 missing');
