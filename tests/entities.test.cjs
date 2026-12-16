@@ -396,31 +396,50 @@ test('Naruhaya passes to Barou before vanishing', () => {
   assert.ok(naruhaya.invisibleTimer > 0, 'he vanishes after the pass');
 });
 
-test('Barou zigzag charge moves fast forward with a marked lateral snake', () => {
+test('Barou zigzag charge keeps a contained range with sharp lateral turns', () => {
   const runtime = createRuntime();
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
-  const barou = new Player(1000, 400, 'blue', 'hero', 'barou', 'FWD');
+  const startX = 1000;
+  const barou = new Player(startX, 400, 'blue', 'hero', 'barou', 'FWD');
   runtime.G.players = [barou];
   ball.owner = barou; ball.state = 'owned'; barou.hasBall = true;
 
   assert.equal(barou.useAbility(), true);
   assert.equal(barou.barouZigzag, true);
 
+  // The whole 2.2s charge: the forward range must stay contained.
+  for(let i = 0; i < 132; i++) barou.update(1 / 60);
+  const forwardRange = barou.x - startX;
+  assert.ok(forwardRange > 600, 'the charge must still advance');
+  assert.ok(forwardRange < 1200, 'the charge must not fly across the pitch');
+
+  // Fresh charge for the lateral profile: square wave = constant lateral
+  // magnitude that flips sign, never a smooth pass through zero.
+  const barou2 = new Player(startX, 400, 'blue', 'hero', 'barou', 'FWD');
+  runtime.G.players = [barou2];
+  ball.owner = barou2; ball.state = 'owned'; barou2.hasBall = true;
+  assert.equal(barou2.useAbility(), true);
   const samples = [];
   for(let i = 0; i < 60; i++){
-    barou.update(1 / 60);
-    samples.push({ x: barou.x, y: barou.y, vx: barou.vx, vy: barou.vy });
+    barou2.update(1 / 60);
+    samples.push({ x: barou2.x, y: barou2.y, vx: barou2.vx, vy: barou2.vy });
   }
 
   const avgVx = samples.reduce((s, p) => s + p.vx, 0) / samples.length;
-  assert.ok(avgVx > 8, 'the forward charge must be fast');
+  assert.ok(avgVx > 5 && avgVx < 9, 'the forward charge is slower than before');
   const lateral = samples.map(p => p.vy);
-  assert.ok(Math.max(...lateral) > 6 && Math.min(...lateral) < -6, 'the lateral velocity must swing clearly both ways');
+  assert.ok(Math.max(...lateral) > 5 && Math.min(...lateral) < -5, 'the lateral velocity must swing clearly both ways');
+  assert.ok(Math.min(...lateral.map(Math.abs)) > 4.5, 'the lateral velocity flips hard instead of easing through zero');
   const minY = Math.min(...samples.map(p => p.y));
   const maxY = Math.max(...samples.map(p => p.y));
-  assert.ok(maxY - minY > 100, 'the path must visibly snake across the field');
+  assert.ok(maxY - minY > 70, 'the path must visibly snake across the field');
+  let turns = 0;
+  for(let i = 1; i < lateral.length; i++){
+    if(Math.sign(lateral[i]) !== Math.sign(lateral[i - 1])) turns++;
+  }
+  assert.ok(turns >= 3, 'the lateral direction must flip several times (hard zigzag turns)');
 });
 
 test('blue Tokimitsu and Aryu keep their kits on the playable side', () => {

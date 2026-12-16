@@ -780,18 +780,23 @@ class Player {
       const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
       const goalY = FIELD.y + FIELD.h/2;
       const toGoal = normalize({x: goalX - this.x, y: goalY - this.y});
-      // Pronounced snake: fast straight charge plus a wide perpendicular
-      // oscillation. The phase accumulates with dt (deterministic) instead of
-      // real time, and the forward charge is much faster than the old 0.4x.
+      // Sharp, angular zigzag: the lateral direction flips at fixed intervals
+      // (square wave) instead of a smooth sine, so the charge traces straight
+      // diagonal segments with hard turns (~90° between segments). Velocity is
+      // set directly each frame so each segment stays straight, and the
+      // forward speed is tuned down so the charge covers about 40% of the old
+      // range instead of flying across the whole pitch.
       const perpX = -toGoal.y;
       const perpY = toGoal.x;
       this.barouZigzagPhase += dt;
-      const zigzagFreq = this.isAwakened ? 8.5 : 7.0;
-      const zigzagAmp = this.isAwakened ? 2.1 : 1.8;
-      const zigzagOff = Math.sin(this.barouZigzagPhase * zigzagFreq) * zigzagAmp;
-      const chargeSpeed = this.speed * (this.isAwakened ? 0.95 : 0.8);
-      this.vx += (toGoal.x * chargeSpeed) + (perpX * zigzagOff);
-      this.vy += (toGoal.y * chargeSpeed) + (perpY * zigzagOff);
+      const segDuration = this.isAwakened ? 0.18 : 0.22;
+      const lateralDir = (Math.floor(this.barouZigzagPhase / segDuration) % 2 === 0) ? 1 : -1;
+      const forwardSpeed = this.isAwakened ? 8.2 : 7.0;
+      const lateralSpeed = this.isAwakened ? 7.6 : 6.5;
+      if(this.stunTimer <= 0 && this.freezeTimer <= 0){
+        this.vx = (toGoal.x * forwardSpeed) + (perpX * lateralSpeed * lateralDir);
+        this.vy = (toGoal.y * forwardSpeed) + (perpY * lateralSpeed * lateralDir);
+      }
       // Shield visual
       spawnParticles(this.x + (rng()-0.5)*30, this.y + (rng()-0.5)*30, '#ffd700', 1);
       if(this.activeTimer <= 0 || !this.hasBall) this.barouZigzag = false;
