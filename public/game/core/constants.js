@@ -52,7 +52,12 @@
     nanase: { name:'NANASE', passive:'Silent Assist', active:'Shield Pass', awakenName:'Perfect Shield Pass', color:'#88ccaa', num:'14', speed:4.0, ballControl:1.5, passPower:2.2, passAccuracy:2.4, shotPower:1.0, shotAccuracy:1.2, size:0.95, dribbleStyle:'tactical', activeDuration:0.8, activeCooldown:3.0, awakenDuration:8.0 },
     tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
     zantetsu: { name:'ZANTETSU', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#cccccc', num:'11', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
-    chigiri: { name:'CHIGIRI', passive:'Speed Demon', active:'Light Speed', awakenName:'Lightspeed God', color:'#e8365d', num:'22', speed:4.8, ballControl:1.4, passPower:1.2, passAccuracy:1.3, shotPower:1.3, shotAccuracy:1.3, size:0.95, dribbleStyle:'speed', activeDuration:2.5, activeCooldown:19.0, awakenDuration:8.0 }
+    chigiri: { name:'CHIGIRI', passive:'Speed Demon', active:'Light Speed', awakenName:'Lightspeed God', color:'#e8365d', num:'22', speed:4.8, ballControl:1.4, passPower:1.2, passAccuracy:1.3, shotPower:1.3, shotAccuracy:1.3, size:0.95, dribbleStyle:'speed', activeDuration:2.5, activeCooldown:19.0, awakenDuration:8.0 },
+    // === QUINTETO MUNDIAL (NEW GENERATION WORLD XI) ===
+    adam: { name:'ADAM BLAKE', passive:'Titan Striker', active:'Power Break', awakenName:'World Breaker', color:'#ff7a00', num:'07', speed:4.4, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:3.6, shotAccuracy:3.0, size:1.15, dribbleStyle:'aggressive', activeDuration:2.0, activeCooldown:6.0, awakenDuration:10.0 },
+    luna: { name:'LEONARDO LUNA', passive:'Moonlit Precision', active:'Crescent Shot', awakenName:'Full Moon', color:'#ffd166', num:'10', speed:4.5, ballControl:1.9, passPower:2.8, passAccuracy:3.0, shotPower:2.8, shotAccuracy:3.0, size:1.0, dribbleStyle:'precise', activeDuration:2.0, activeCooldown:7.0, awakenDuration:10.0 },
+    dada: { name:'DADA SILVA', passive:'Samba Rhythm', active:'Carnival Step', awakenName:'Rio Carnival', color:'#00e676', num:'11', speed:4.8, ballControl:2.0, passPower:2.2, passAccuracy:2.2, shotPower:3.0, shotAccuracy:2.8, size:1.0, dribbleStyle:'zigzag', activeDuration:2.5, activeCooldown:8.0, awakenDuration:10.0 },
+    pablo: { name:'PABLO CAVASOZ', passive:'El Cerebro', active:'Tactical Thread', awakenName:'Total Control', color:'#7c9cff', num:'08', speed:4.3, ballControl:1.8, passPower:3.0, passAccuracy:3.2, shotPower:2.6, shotAccuracy:2.8, size:1.0, dribbleStyle:'tactical', activeDuration:2.0, activeCooldown:7.0, awakenDuration:10.0 }
   };
 
   const RIVAL_GK_NAMES = ['IBARAKI','DARAI','NIKA','HAO','WAKABAYASHI'];
@@ -167,6 +172,34 @@
         {key:'aryu', role:'MID', x:0.50, y:0.68},
         {key:'tokimitsu', role:'MID', x:0.50, y:0.32}
       ]
+    },
+    second5v5: {
+      id:'second5v5', name:'SEGUNDA SELECCIÓN · 5 VS 5',
+      story: { order:5, requires:'second4v4' },
+      // Special chapter: scoring just one goal before the World Quintet scores
+      // five wins the chapter (you are destined to lose the match itself).
+      objective: { goals:1, rivalLimit:5 },
+      blueLabel:'RIN · BACHIRA · ISAGI · ARYU · TOKIMITSU', redLabel:'QUINTETO MUNDIAL',
+      blueHeroes:['rin','bachira','isagi','aryu','tokimitsu'],
+      redRivals:['loki','adam','luna','dada','pablo'],
+      blueInfo:'Rin · Bachira · Isagi · Aryu · Tokimitsu + Gagamaru (Tú controlas a Rin)',
+      redInfo:'Loki · Adam Blake · Leonardo Luna · Dada Silva · Pablo Cavasoz + Portero',
+      forcedHero:'rin',
+      duration:120,
+      blueSlots:[
+        {key:'rin', role:'FWD', x:0.76, y:0.50},
+        {key:'bachira', role:'MID', x:0.52, y:0.28},
+        {key:'isagi', role:'MID', x:0.52, y:0.72},
+        {key:'aryu', role:'DEF', x:0.32, y:0.32},
+        {key:'tokimitsu', role:'DEF', x:0.32, y:0.68}
+      ],
+      redSlots:[
+        {key:'loki', role:'FWD', x:0.76, y:0.50},
+        {key:'adam', role:'FWD', x:0.66, y:0.28},
+        {key:'luna', role:'MID', x:0.50, y:0.50},
+        {key:'dada', role:'MID', x:0.50, y:0.72},
+        {key:'pablo', role:'DEF', x:0.30, y:0.50}
+      ]
     }
   };
   // Story rivals always play at the "legendary" level, whatever difficulty the
@@ -207,6 +240,13 @@
         size:'4 VS 4',
         requires:'second3v3b',
         brief:'El cuarto duelo reúne a Isagi, Barou, Nagi y Chigiri contra Rin, Bachira, Aryu y Tokimitsu.'
+      },
+      {
+        matchId:'second5v5',
+        order:5,
+        size:'5 VS 5',
+        requires:'second4v4',
+        brief:'Capítulo especial: Rin, Bachira, Isagi, Aryu y Tokimitsu se enfrentan al Quinteto Mundial. Anota al menos 1 gol antes de que te anoten 5; estás destinado a perder el partido, pero ese gol basta para superar el capítulo.'
       }
     ]
   };

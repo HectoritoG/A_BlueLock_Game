@@ -6,13 +6,14 @@ const constants = require('../public/game/core/constants.js');
 test('Segunda Selección chapters are defined in order', () => {
   assert.ok(constants.STORY, 'STORY must be exported');
   assert.equal(constants.STORY.id, 'secondSelection');
-  assert.equal(constants.STORY.chapters.length, 4);
-  assert.deepEqual(constants.STORY.chapters.map(c => c.matchId), ['second3v3', 'second2v2', 'second3v3b', 'second4v4']);
-  assert.deepEqual(constants.STORY.chapters.map(c => c.order), [1, 2, 3, 4]);
+  assert.equal(constants.STORY.chapters.length, 5);
+  assert.deepEqual(constants.STORY.chapters.map(c => c.matchId), ['second3v3', 'second2v2', 'second3v3b', 'second4v4', 'second5v5']);
+  assert.deepEqual(constants.STORY.chapters.map(c => c.order), [1, 2, 3, 4, 5]);
   assert.equal(constants.STORY.chapters[0].requires, null);
   assert.equal(constants.STORY.chapters[1].requires, 'second3v3');
   assert.equal(constants.STORY.chapters[2].requires, 'second2v2');
   assert.equal(constants.STORY.chapters[3].requires, 'second3v3b');
+  assert.equal(constants.STORY.chapters[4].requires, 'second4v4');
 });
 
 test('story rivals always use the legendary difficulty profile', () => {
@@ -66,8 +67,20 @@ test('chapter 4 is the 4 vs 4 matchup (Isagi, Barou, Nagi, Chigiri vs Rin, Bachi
   assert.ok(match.duration > 0);
 });
 
+test('chapter 5 is the special 5 vs 5 against the World Quintet', () => {
+  const match = constants.MATCHES.second5v5;
+  assert.ok(match, 'match second5v5 missing');
+  assert.equal(match.story.order, 5);
+  assert.equal(match.story.requires, 'second4v4');
+  assert.deepEqual(match.blueHeroes, ['rin', 'bachira', 'isagi', 'aryu', 'tokimitsu']);
+  assert.deepEqual(match.redRivals, ['loki', 'adam', 'luna', 'dada', 'pablo']);
+  assert.equal(match.forcedHero, 'rin');
+  assert.ok(match.duration > 0);
+  assert.deepEqual(match.objective, { goals: 1, rivalLimit: 5 });
+});
+
 test('every story roster references known heroes and rivals', () => {
-  for(const matchId of ['second3v3', 'second2v2', 'second3v3b', 'second4v4']){
+  for(const matchId of ['second3v3', 'second2v2', 'second3v3b', 'second4v4', 'second5v5']){
     const match = constants.MATCHES[matchId];
     assert.ok(match, 'missing ' + matchId);
     for(const hk of match.blueHeroes){
@@ -87,10 +100,16 @@ test('every story roster references known heroes and rivals', () => {
   // New story chapters need Barou as a playable hero and Chigiri as a rival.
   assert.ok(constants.HEROES.barou, 'BAROU must exist as a playable hero');
   assert.ok(constants.RIVALS.chigiri, 'CHIGIRI must exist as a rival');
+  // The World Quintet rivals must be defined with their display names.
+  assert.equal(constants.RIVALS.loki.name, 'LOKI');
+  assert.equal(constants.RIVALS.adam.name, 'ADAM BLAKE');
+  assert.equal(constants.RIVALS.luna.name, 'LEONARDO LUNA');
+  assert.equal(constants.RIVALS.dada.name, 'DADA SILVA');
+  assert.equal(constants.RIVALS.pablo.name, 'PABLO CAVASOZ');
 });
 
 test('story matches define fixed slot lists', () => {
-  for(const matchId of ['second3v3', 'second2v2', 'second3v3b', 'second4v4']){
+  for(const matchId of ['second3v3', 'second2v2', 'second3v3b', 'second4v4', 'second5v5']){
     const match = constants.MATCHES[matchId];
     assert.ok(Array.isArray(match.blueSlots) && match.blueSlots.length > 0, matchId + ' needs blueSlots');
     assert.ok(Array.isArray(match.redSlots) && match.redSlots.length > 0, matchId + ' needs redSlots');

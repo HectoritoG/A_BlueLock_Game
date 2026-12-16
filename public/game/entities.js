@@ -551,6 +551,7 @@ class Player {
     this.aiTarget = null; this.tacticalLane = null;
     this.shieldTimer = 0;
     this.barouZigzag = false;
+    this.barouZigzagPhase = 0;
     this.bachiraCombo = false; this.bachiraComboPhase = 0; this.bachiraComboTimer = 0; this.bachiraBallImmune = 0; this.bachiraVisualX = 0; this.bachiraVisualY = 0;
     this.saeCombo = false; this.saeComboPhase = 0; this.saeComboTimer = 0; this.saeBallImmune = 0; this.saeVisualX = 0; this.saeVisualY = 0; this.saeFlowTimer = 0;
     this.yukimiyaBobaQueue = 0; this.yukimiyaBobaTimer = 0; this.yukimiyaBobaSide = 1;
@@ -779,16 +780,18 @@ class Player {
       const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
       const goalY = FIELD.y + FIELD.h/2;
       const toGoal = normalize({x: goalX - this.x, y: goalY - this.y});
-      // Zigzag perpendicular movement
-      const zigzagFreq = 4.0;
-      const zigzagAmp = 6.0;
+      // Pronounced snake: fast straight charge plus a wide perpendicular
+      // oscillation. The phase accumulates with dt (deterministic) instead of
+      // real time, and the forward charge is much faster than the old 0.4x.
       const perpX = -toGoal.y;
       const perpY = toGoal.x;
-      const zigzagPhase = performance.now() * 0.008 * zigzagFreq;
-      const zigzagOff = Math.sin(zigzagPhase) * zigzagAmp;
-      const chargeSpeed = this.speed * 0.4;
-      this.vx += (toGoal.x * chargeSpeed) + (perpX * zigzagOff * 0.15);
-      this.vy += (toGoal.y * chargeSpeed) + (perpY * zigzagOff * 0.15);
+      this.barouZigzagPhase += dt;
+      const zigzagFreq = this.isAwakened ? 8.5 : 7.0;
+      const zigzagAmp = this.isAwakened ? 2.1 : 1.8;
+      const zigzagOff = Math.sin(this.barouZigzagPhase * zigzagFreq) * zigzagAmp;
+      const chargeSpeed = this.speed * (this.isAwakened ? 0.95 : 0.8);
+      this.vx += (toGoal.x * chargeSpeed) + (perpX * zigzagOff);
+      this.vy += (toGoal.y * chargeSpeed) + (perpY * zigzagOff);
       // Shield visual
       spawnParticles(this.x + (rng()-0.5)*30, this.y + (rng()-0.5)*30, '#ffd700', 1);
       if(this.activeTimer <= 0 || !this.hasBall) this.barouZigzag = false;
@@ -1735,6 +1738,7 @@ class Player {
       this.dashTimer = config.activeDuration;
       this.shieldTimer = config.activeDuration;
       this.barouZigzag = true;
+      this.barouZigzagPhase = 0;
       spawnParticles(this.x, this.y, '#ffd700', 35);
       showAbilityNotif('CHARGING KING!', '#ffd700');
       audio.ability();
@@ -2053,6 +2057,28 @@ class Player {
       spawnParticles(this.x, this.y, config.color, 15);
       showAbilityNotif(this.isAwakened ? 'SHADOW NINJA!' : 'SHADOW STEP!', config.color);
       audio.ability();
+    }
+    else {
+      // Generic world-class ability for extra rivals without a dedicated kit
+      // (e.g. the World Quintet): forward burst + small shockwave.
+      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
+      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
+      const burst = this.isAwakened ? 16 : 12;
+      this.vx += Math.cos(goalAng) * burst;
+      this.vy += Math.sin(goalAng) * burst;
+      this.dashTimer = Math.max(this.dashTimer, 0.9);
+      const radius = this.isAwakened ? 190 : 150;
+      for(const p of G.players){
+        if(p.team === this.team || p.isControlImmune()) continue;
+        if(dist(this, p) < radius){
+          const ang = angleTo(this, p);
+          p.vx += Math.cos(ang) * 10; p.vy += Math.sin(ang) * 10;
+          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 1.5 : 1.0);
+          spawnParticles(p.x, p.y, config.color, 8);
+        }
+      }
+      spawnParticles(this.x, this.y, config.color, 25);
+      G.cameraShake = Math.max(G.cameraShake || 0, 6);
     }
     return true;
   }

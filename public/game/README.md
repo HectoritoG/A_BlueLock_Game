@@ -105,12 +105,14 @@ The "Modo historia" button opens a story screen with the ordered chapters:
 - Chapter 2 — `second2v2`: Isagi and Nagi vs Barou and Naruhaya (2 vs 2).
 - Chapter 3 — `second3v3b`: Isagi, Nagi and Barou vs Reo, Kunigami and Chigiri (3 vs 3).
 - Chapter 4 — `second4v4`: Isagi, Barou, Nagi and Chigiri vs Rin, Bachira, Aryu and Tokimitsu (4 vs 4).
+- Chapter 5 — `second5v5`: Rin, Bachira, Isagi, Aryu and Tokimitsu (playable, Rin is the starting hero) vs the World Quintet: Loki, Adam Blake, Leonardo Luna, Dada Silva and Pablo Cavasoz (5 vs 5). Special chapter: the goal is to score at least 1 goal before the rivals score 5.
 
 Rules:
 
-- Chapter 1 is always available; every later chapter unlocks only after the previous one is won (blue score higher).
+- Chapter 1 is always available; every later chapter unlocks only after the previous one is won (blue score higher, except chapters with an `objective`).
 - Each chapter uses a fixed team roster and formation (`blueSlots`/`redSlots` in `MATCHES`). The goalkeepers stay Gagamaru and a rival GK, so each story team is (N field players + GK).
-- The starting hero is fixed per chapter (`forcedHero`): Rin in chapter 1, Isagi in the rest.
+- The starting hero is fixed per chapter (`forcedHero`): Rin in chapters 1 and 5, Isagi in the rest.
+- Special objective chapters (`match.objective: { goals, rivalLimit }`, used by chapter 5): the chapter is won when blue scores at least `goals` before time runs out, even if the rival wins the match itself. If the rivals reach `rivalLimit` goals while blue still has 0, the match ends immediately as a defeat; running out of time with 0 blue goals is also a defeat. The HUD shows the objective progress during the match.
 - Each chapter has its own duration (`match.duration`, 120 s for all).
 - Progress is stored in `localStorage` under `bluelockStoryProgress`; the end screen says `CONTINUAR` and reopens the story screen after a won chapter.
 - Story rivals always use the `legendary` profile (`STORY_DIFFICULTY`), no matter which difficulty is picked in the menu. Normal matches keep the menu choice.

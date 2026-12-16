@@ -52,6 +52,7 @@
 
   #hud{position:fixed;top:0;left:0;right:0;z-index:10;pointer-events:none;padding:10px 20px;display:flex;justify-content:center;}
   .scoreboard{background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,20,40,.85));border:1px solid rgba(0,217,255,.4);border-radius:8px;padding:7px 18px;display:flex;align-items:center;gap:14px;backdrop-filter:blur(10px);}
+  #matchObjective{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:10;pointer-events:none;display:none;background:linear-gradient(180deg,rgba(0,0,0,.82),rgba(20,15,0,.82));border:1px solid rgba(255,215,0,.55);border-radius:6px;padding:4px 14px;font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:#ffd700;text-transform:uppercase;text-align:center;white-space:nowrap;backdrop-filter:blur(8px);}
   .team-badge{font-family:'Orbitron',sans-serif;font-weight:900;font-size:12px;letter-spacing:3px;padding:3px 10px;border-radius:3px;}
   .team-blue{background:var(--blue);color:#000;}
   .team-red{background:var(--red);color:#fff;}
@@ -702,6 +703,7 @@
     <div class="team-badge team-red">RED</div>
   </div>
 </div>
+<div id="matchObjective"></div>
 
 <div id="posIndicator" style="display:none;">DEFENSA</div>
 
@@ -1858,6 +1860,38 @@ function trackTackle(player){
     G.stats.playerStats[ck].tackles++;
   }
 }
+function getMatchObjective(matchId){
+  const match = MATCHES[matchId || G.selectedMatch];
+  return (match && match.objective) ? match.objective : null;
+}
+function updateObjectiveHud(){
+  const el = document.getElementById('matchObjective');
+  if(!el) return;
+  const objective = getMatchObjective();
+  const endScreen = document.getElementById('endScreen');
+  if(!objective || !G.gameRunning || (endScreen && endScreen.classList.contains('show'))){
+    el.style.display = 'none';
+    return;
+  }
+  const goals = objective.goals || 1;
+  const limit = objective.rivalLimit || 5;
+  el.textContent = 'OBJETIVO: ANOTA ' + goals + (goals === 1 ? ' GOL' : ' GOLES') +
+    ' · TÚ ' + Math.min(G.scoreBlue, goals) + '/' + goals +
+    ' · RIVAL ' + Math.min(G.scoreRed, limit) + '/' + limit;
+  el.style.display = 'block';
+}
+function checkObjectiveAfterGoal(scorerTeam){
+  const objective = getMatchObjective();
+  if(!objective) return;
+  const goals = objective.goals || 1;
+  const limit = objective.rivalLimit || 5;
+  // Special chapter: reaching the rival goal limit before the first blue
+  // goal ends the match as a defeat (after the goal celebration finishes).
+  if(scorerTeam === 'red' && G.scoreBlue < goals && G.scoreRed >= limit){
+    G.pendingMatchEnd = true;
+  }
+  updateObjectiveHud();
+}
 function trackGoal(scorerTeam, lastShooter, lastPasser){
   if(scorerTeam === 'blue') G.scoreBlue++; else G.scoreRed++;
   if(lastShooter && lastShooter.team === scorerTeam){
@@ -1876,6 +1910,7 @@ function trackGoal(scorerTeam, lastShooter, lastPasser){
       G.stats.playerStats[ak].assists++;
     }
   }
+  checkObjectiveAfterGoal(scorerTeam);
 }
 function getMVP(){
   let best = null, bestScore = -1;
@@ -2700,6 +2735,7 @@ function handleBallOwner(player, dt, goalX){
       // === PXG AI TRIGGERS ===
       if(player.rivalKey === 'rinpxg' && dToGoal < 500){ if(Math.random() < 0.40 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'loki' && dToGoal < 400){ if(Math.random() < 0.15 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(player.hasBall && (player.rivalKey === 'adam' || player.rivalKey === 'luna' || player.rivalKey === 'dada' || player.rivalKey === 'pablo') && dToGoal < 500){ if(Math.random() < 0.20 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'charles' && dToGoal > 200){ if(Math.random() < 0.30 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'nanase' && dToGoal > 150){ if(Math.random() < 0.45 * abMult){ player.useAbility(); player.aiTimer = 0.5; return; } }
       if(player.charKey === 'tokimitsu' && dToGoal < 600){ if(Math.random() < 0.35 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
@@ -3974,7 +4010,7 @@ function resetPlayerState(p){
   p.nagiFakeCount = 0; p.nagiSkullShot = false; p.nagiVolleyLock = 0;
   p.nagiTrapDash = 0; p.nagiOffBallShot = false;
   p.commandRun = 0; p.interceptActive = 0; p.aryuReachCd = 0; p.invisibleTimer = 0; p.shieldTimer = 0;
-  p.pendingShot = 0; p.shotCharge = 0; p.shotCharging = false; p.barouZigzag = false;
+  p.pendingShot = 0; p.shotCharge = 0; p.shotCharging = false; p.barouZigzag = false; p.barouZigzagPhase = 0;
   p.kaiserRouteTimer = 0; p.kaiserRouteShotTimer = 0; p.kaiserRoutePhase = 0;
   p.isagiAutoTimer = 0; p.isagiAutoPending = false;
   p.aiState = 'idle'; p.aiTimer = 0; p.aiTarget = null; p.tacticalLane = null;
@@ -4295,7 +4331,7 @@ function simulate(dt){
   updatePossessionBar();
   if(G.cameraShake > 0) G.cameraShake *= 0.9; if(G.cameraShake < 0.1) G.cameraShake = 0;
   updateCooldownUI(); updateShotChargeUI(); updatePosIndicator(); updateBallOwnerTag();
-  if(G.goalCelebrating){ G.goalTimer -= dt; if(G.goalTimer <= 0){ G.goalCelebrating = false; resetPositions(); } }
+  if(G.goalCelebrating){ G.goalTimer -= dt; if(G.goalTimer <= 0){ G.goalCelebrating = false; resetPositions(); if(G.pendingMatchEnd){ G.pendingMatchEnd = false; endGame(); } } }
   if(G.recentSave.timer > 0){ G.recentSave.timer -= dt; if(G.recentSave.timer <= 0) G.recentSave.team = null; }
   if(G.netMode === 'host') sendHostSnapshot(dt);
 }
@@ -4423,6 +4459,7 @@ function startGame(heroKey, options){
   const match = MATCHES[startOptions.matchId || G.selectedMatch] || MATCHES.japan;
   SFX.init(); SFX.resume();
   G.storyMode = !!match.story;
+  G.pendingMatchEnd = false;
   session.start({
     selectedHero: heroKey,
     selectedMatch: match ? match.id : undefined,
@@ -4449,7 +4486,7 @@ function startGame(heroKey, options){
   camX = FIELD.x + FIELD.w/2 - W/2; camY = FIELD.y + FIELD.h/2 - H/2;
   showGameUI();
   updateScoreUI(); updateTimerUI(); updateHeroPanel(getActivePlayer()); updateShotChargeUI();
-  G.gameRunning = true; resetFrameClock(); animate(G.lastTime);
+  G.gameRunning = true; updateObjectiveHud(); resetFrameClock(); animate(G.lastTime);
   SFX.whistle(true); SFX.startCrowd(); SFX.cheer(0.22);
 }
 function startGuestMatch(payload){
@@ -4587,26 +4624,38 @@ function endGame(){
   }
   const activePlayer = getActivePlayer(); if(activePlayer) activePlayer.cancelShotCharge();
   session.end(); const es = document.getElementById('endScreen'); const et = document.getElementById('endTitle'); const esc = document.getElementById('endScore');
-  if(G.scoreBlue > G.scoreRed){ et.textContent = '¡VICTORIA!'; et.style.color = '#00d9ff'; et.style.textShadow = '0 0 30px #00d9ff'; esc.style.color = '#00d9ff'; SFX.cheer(0.4); }
-  else if(G.scoreRed > G.scoreBlue){ et.textContent = 'DERROTA'; et.style.color = '#ff2e63'; et.style.textShadow = '0 0 30px #ff2e63'; esc.style.color = '#ff2e63'; }
+  const storyMatch = MATCHES[G.selectedMatch] || null;
+  const objective = (storyMatch && storyMatch.objective) ? storyMatch.objective : null;
+  const matchWon = G.scoreBlue > G.scoreRed;
+  const matchLost = G.scoreRed > G.scoreBlue;
+  // Special story chapters win by objective (e.g. scoring once against the
+  // World Quintet), even if the rival ends up winning the match itself.
+  const chapterWon = objective ? (G.scoreBlue >= (objective.goals || 1)) : matchWon;
+  if(chapterWon && objective && !matchWon){
+    et.textContent = '¡OBJETIVO CUMPLIDO!'; et.style.color = '#ffd700'; et.style.textShadow = '0 0 30px #ffd700'; esc.style.color = '#ffd700'; SFX.cheer(0.4);
+  }
+  else if(matchWon){ et.textContent = '¡VICTORIA!'; et.style.color = '#00d9ff'; et.style.textShadow = '0 0 30px #00d9ff'; esc.style.color = '#00d9ff'; SFX.cheer(0.4); }
+  else if(objective || matchLost){ et.textContent = 'DERROTA'; et.style.color = '#ff2e63'; et.style.textShadow = '0 0 30px #ff2e63'; esc.style.color = '#ff2e63'; }
   else { et.textContent = 'EMPATE'; et.style.color = '#ffd700'; et.style.textShadow = '0 0 30px #ffd700'; esc.style.color = '#ffd700'; }
   esc.textContent = `${G.scoreBlue} - ${G.scoreRed}`; es.classList.add('show');
-  // Story mode: a chapter unlocks the next one when the blue team wins.
-  const storyMatch = MATCHES[G.selectedMatch] || null;
+  // Story mode: a chapter unlocks the next one when the chapter is won.
   if(storyMatch && storyMatch.story){
     const chapters = (STORY && STORY.chapters) || [];
     const index = chapters.findIndex(c => c.matchId === storyMatch.id);
-    if(index >= 0 && G.scoreBlue > G.scoreRed){
+    if(index >= 0 && chapterWon){
       completeStoryChapter(storyMatch.id);
       const next = chapters[index + 1];
       document.getElementById('endStoryNote').textContent = next ? 'CAPÍTULO COMPLETADO · Desbloquea el capítulo siguiente' : 'SEGUNDA SELECCIÓN COMPLETA';
     } else {
-      document.getElementById('endStoryNote').textContent = 'Capítulo no superado · Vuelve a intentarlo';
+      document.getElementById('endStoryNote').textContent = objective
+        ? 'Capítulo no superado · Anota al menos 1 gol antes de que te anoten 5'
+        : 'Capítulo no superado · Vuelve a intentarlo';
     }
     const endRestart = document.querySelector('#endScreen .end-btn');
     if(endRestart) endRestart.textContent = 'CONTINUAR';
     try{ sessionStorage.setItem('bluelockOpenStory','1'); } catch(e){}
   }
+  updateObjectiveHud();
   showMatchStats();
   SFX.whistle(true);
 }
@@ -4710,7 +4759,7 @@ function renderStoryChapters(){
       '</div>' +
       '<div class="story-card-teams">' + match.blueLabel + ' <span class="story-vs">VS</span> ' + match.redLabel + '</div>' +
       '<div class="story-card-brief">' + ch.brief + '</div>' +
-      '<div class="story-card-foot"><span class="story-card-meta">' + match.duration + ' s · ' + (locked ? 'Derrota para desbloquear el siguiente' : (done ? 'Rejugar el capítulo' : 'Gana el capítulo para desbloquear el siguiente')) + '</span>' +
+      '<div class="story-card-foot"><span class="story-card-meta">' + match.duration + ' s · ' + (match.objective ? ('Anota ' + (match.objective.goals || 1) + ' gol' + ((match.objective.goals || 1) === 1 ? '' : 'es') + ' antes de que te anoten ' + (match.objective.rivalLimit || 5)) : (locked ? 'Derrota para desbloquear el siguiente' : (done ? 'Rejugar el capítulo' : 'Gana el capítulo para desbloquear el siguiente'))) + '</span>' +
       '<span class="story-card-action">' + (locked ? '🔒' : (done ? 'REJUGAR' : 'JUGAR ▶')) + '</span>' +
       '</div>';
     card.addEventListener('click', () => { if(!locked) startStoryChapter(ch.matchId); });
