@@ -6,11 +6,13 @@ const constants = require('../public/game/core/constants.js');
 test('Segunda Selección chapters are defined in order', () => {
   assert.ok(constants.STORY, 'STORY must be exported');
   assert.equal(constants.STORY.id, 'secondSelection');
-  assert.equal(constants.STORY.chapters.length, 2);
-  assert.deepEqual(constants.STORY.chapters.map(c => c.matchId), ['second3v3', 'second2v2']);
-  assert.deepEqual(constants.STORY.chapters.map(c => c.order), [1, 2]);
+  assert.equal(constants.STORY.chapters.length, 4);
+  assert.deepEqual(constants.STORY.chapters.map(c => c.matchId), ['second3v3', 'second2v2', 'second3v3b', 'second4v4']);
+  assert.deepEqual(constants.STORY.chapters.map(c => c.order), [1, 2, 3, 4]);
   assert.equal(constants.STORY.chapters[0].requires, null);
   assert.equal(constants.STORY.chapters[1].requires, 'second3v3');
+  assert.equal(constants.STORY.chapters[2].requires, 'second2v2');
+  assert.equal(constants.STORY.chapters[3].requires, 'second3v3b');
 });
 
 test('story rivals always use the legendary difficulty profile', () => {
@@ -42,8 +44,30 @@ test('chapter 2 is the 2 vs 2 matchup and requires chapter 1', () => {
   assert.ok(match.duration > 0);
 });
 
+test('chapter 3 is the 3 vs 3 matchup (Isagi, Nagi, Barou vs Reo, Kunigami, Chigiri)', () => {
+  const match = constants.MATCHES.second3v3b;
+  assert.ok(match, 'match second3v3b missing');
+  assert.equal(match.story.order, 3);
+  assert.equal(match.story.requires, 'second2v2');
+  assert.deepEqual(match.blueHeroes, ['isagi', 'nagi', 'barou']);
+  assert.deepEqual(match.redRivals, ['reo', 'kunigami', 'chigiri']);
+  assert.equal(match.forcedHero, 'isagi');
+  assert.ok(match.duration > 0);
+});
+
+test('chapter 4 is the 4 vs 4 matchup (Isagi, Barou, Nagi, Chigiri vs Rin, Bachira, Aryu, Tokimitsu)', () => {
+  const match = constants.MATCHES.second4v4;
+  assert.ok(match, 'match second4v4 missing');
+  assert.equal(match.story.order, 4);
+  assert.equal(match.story.requires, 'second3v3b');
+  assert.deepEqual(match.blueHeroes, ['isagi', 'barou', 'nagi', 'chigiri']);
+  assert.deepEqual(match.redRivals, ['rin', 'bachira', 'aryu', 'tokimitsu']);
+  assert.equal(match.forcedHero, 'isagi');
+  assert.ok(match.duration > 0);
+});
+
 test('every story roster references known heroes and rivals', () => {
-  for(const matchId of ['second3v3', 'second2v2']){
+  for(const matchId of ['second3v3', 'second2v2', 'second3v3b', 'second4v4']){
     const match = constants.MATCHES[matchId];
     assert.ok(match, 'missing ' + matchId);
     for(const hk of match.blueHeroes){
@@ -60,10 +84,13 @@ test('every story roster references known heroes and rivals', () => {
   // The first chapter is reversed: Rin's side is playable, Isagi's side is rival.
   for(const hk of ['rin', 'tokimitsu', 'aryu']) assert.ok(constants.HEROES[hk], 'playable hero ' + hk);
   for(const rk of ['isagi', 'nagi', 'bachira']) assert.ok(constants.RIVALS[rk], 'rival ' + rk);
+  // New story chapters need Barou as a playable hero and Chigiri as a rival.
+  assert.ok(constants.HEROES.barou, 'BAROU must exist as a playable hero');
+  assert.ok(constants.RIVALS.chigiri, 'CHIGIRI must exist as a rival');
 });
 
 test('story matches define fixed slot lists', () => {
-  for(const matchId of ['second3v3', 'second2v2']){
+  for(const matchId of ['second3v3', 'second2v2', 'second3v3b', 'second4v4']){
     const match = constants.MATCHES[matchId];
     assert.ok(Array.isArray(match.blueSlots) && match.blueSlots.length > 0, matchId + ' needs blueSlots');
     assert.ok(Array.isArray(match.redSlots) && match.redSlots.length > 0, matchId + ' needs redSlots');

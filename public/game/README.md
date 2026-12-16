@@ -103,13 +103,15 @@ The "Modo historia" button opens a story screen with the ordered chapters:
 
 - Chapter 1 — `second3v3`: Rin, Tokimitsu and Aryu (playable, Rin is the starting hero) vs Isagi, Nagi and Bachira (3 vs 3).
 - Chapter 2 — `second2v2`: Isagi and Nagi vs Barou and Naruhaya (2 vs 2).
+- Chapter 3 — `second3v3b`: Isagi, Nagi and Barou vs Reo, Kunigami and Chigiri (3 vs 3).
+- Chapter 4 — `second4v4`: Isagi, Barou, Nagi and Chigiri vs Rin, Bachira, Aryu and Tokimitsu (4 vs 4).
 
 Rules:
 
-- Chapter 1 is always available; chapter 2 unlocks only after chapter 1 is won (blue score higher).
+- Chapter 1 is always available; every later chapter unlocks only after the previous one is won (blue score higher).
 - Each chapter uses a fixed team roster and formation (`blueSlots`/`redSlots` in `MATCHES`). The goalkeepers stay Gagamaru and a rival GK, so each story team is (N field players + GK).
-- The starting hero is fixed per chapter (`forcedHero`): Rin in chapter 1, Isagi in chapter 2.
-- Each chapter has its own duration (`match.duration`, 120 s for both).
+- The starting hero is fixed per chapter (`forcedHero`): Rin in chapter 1, Isagi in the rest.
+- Each chapter has its own duration (`match.duration`, 120 s for all).
 - Progress is stored in `localStorage` under `bluelockStoryProgress`; the end screen says `CONTINUAR` and reopens the story screen after a won chapter.
 - Story rivals always use the `legendary` profile (`STORY_DIFFICULTY`), no matter which difficulty is picked in the menu. Normal matches keep the menu choice.
 - Rival kits featured in the story (they work for both teams): Aryu is tall with a long aerial reach, claims nearby loose balls/shots and follows with a short dash; Tokimitsu's Shield Charge pushes and stuns nearby rivals while giving him a tackle-blocking shield; Naruhaya gets a modest speed boost without the ball (`NARUHAYA_OFFBALL_SPEED`, 1.12), and his **Off ball movements** ability lays the ball off to Barou and then turns him invisible so he can strip the carrier on contact. His character images live in `public/characters/naruhaya.jpg` and `naruhaya_awaken.jpg`.

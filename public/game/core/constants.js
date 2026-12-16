@@ -21,7 +21,8 @@
     ness: { name:'NESS', passive:'Precision Dribble', active:'World Class Pass', awakenName:'World Class Awakening', passiveDesc:'Regate preciso y pases de clase mundial.', activeDesc:'Pase no interceptable al compañero. Reinicia su cooldown y pasas a controlarlo.', awakenDesc:'Pase no interceptable que despierta al compañero en vez de reiniciar su cooldown; pasas a controlarlo.', color:'#4488ff', num:'14', speed:3.9, ballControl:1.8, passPower:2.2, passAccuracy:2.4, shotPower:1.2, shotAccuracy:1.3, size:1.0, dribbleStyle:'precise', activeDuration:1.5, activeCooldown:7.0, awakenDuration:8.0, rarity:'SR' },
     kiyora: { name:'KIYORA', passive:'Agile Steps', active:'Breakdance Spin', awakenName:'Breakdance Storm', passiveDesc:'Esquiva natural y aceleración superior.', activeDesc:'Con balón: giro breakdance que aturde a los rivales cercanos, pasa y da velocidad x1.3. Sin balón: rechaza el balón solo si un rival lo tiene y aturde 1.8s.', awakenDesc:'Aturdimiento aumentado y velocidad x1.4 por 2s.', color:'#00e5a0', num:'15', speed:4.7, ballControl:1.7, passPower:1.6, passAccuracy:1.6, shotPower:1.2, shotAccuracy:1.2, size:0.95, dribbleStyle:'speed', activeDuration:2.0, activeCooldown:9.0, awakenDuration:8.0, rarity:'SR' },
     aryu: { name:'ARYU', passive:'Aerial Reach', active:'Graceful Tackle', awakenName:'Perfect Steal', passiveDesc:'Alto y con gran dominio aéreo: intercepta balones y tiros cercanos.', activeDesc:'Intercepta balones cercanos con su largo alcance y sale con un mini dash.', awakenDesc:'Alcance aéreo mayor y mini dash más potente.', color:'#ff66aa', num:'05', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.25, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0, rarity:'SR' },
-    tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', passiveDesc:'Embiste potente que abre huecos.', activeDesc:'Empuja y aturde a los rivales cercanos y gana un escudo contra tacleadas.', awakenDesc:'Embestida y escudo más largos.', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0, rarity:'SR' }
+    tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', passiveDesc:'Embiste potente que abre huecos.', activeDesc:'Empuja y aturde a los rivales cercanos y gana un escudo contra tacleadas.', awakenDesc:'Embestida y escudo más largos.', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0, rarity:'SR' },
+    barou: { name:'BAROU', passive:'Center Shot King', active:'Charging King', awakenName:'Tyrant King', passiveDesc:'Dispara hacia el poste lejano del portero y remata con mucha potencia.', activeDesc:'Carga en zigzag con escudo: embiste y aturde a los rivales cercanos.', awakenDesc:'Zigzag más potente y escudo más largo.', color:'#ffd700', num:'04', speed:3.9, ballControl:1.4, passPower:1.6, passAccuracy:1.6, shotPower:3.6, shotAccuracy:3.2, size:1.1, dribbleStyle:'aggressive', activeDuration:2.2, activeCooldown:5.5, awakenDuration:10.0, rarity:'SR' }
   };
 
   const RIVALS = {
@@ -50,7 +51,8 @@
     charles: { name:'C.CHEVALIER', passive:'Genius Passer', active:'Laser Pass', awakenName:'Genius Laser', color:'#e0e060', num:'10', speed:3.8, ballControl:1.6, passPower:2.8, passAccuracy:3.0, shotPower:1.5, shotAccuracy:1.5, size:1.0, dribbleStyle:'tactical', activeDuration:1.0, activeCooldown:5.0, awakenDuration:8.0 },
     nanase: { name:'NANASE', passive:'Silent Assist', active:'Shield Pass', awakenName:'Perfect Shield Pass', color:'#88ccaa', num:'14', speed:4.0, ballControl:1.5, passPower:2.2, passAccuracy:2.4, shotPower:1.0, shotAccuracy:1.2, size:0.95, dribbleStyle:'tactical', activeDuration:0.8, activeCooldown:3.0, awakenDuration:8.0 },
     tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0 },
-    zantetsu: { name:'ZANTETSU', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#cccccc', num:'11', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 }
+    zantetsu: { name:'ZANTETSU', passive:'Ninja Step', active:'Shadow Step', awakenName:'Shadow Ninja', color:'#cccccc', num:'11', speed:4.5, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:2.2, shotAccuracy:2.2, size:0.95, dribbleStyle:'ninja', activeDuration:2.5, activeCooldown:8.0, awakenDuration:8.0 },
+    chigiri: { name:'CHIGIRI', passive:'Speed Demon', active:'Light Speed', awakenName:'Lightspeed God', color:'#e8365d', num:'22', speed:4.8, ballControl:1.4, passPower:1.2, passAccuracy:1.3, shotPower:1.3, shotAccuracy:1.3, size:0.95, dribbleStyle:'speed', activeDuration:2.5, activeCooldown:19.0, awakenDuration:8.0 }
   };
 
   const RIVAL_GK_NAMES = ['IBARAKI','DARAI','NIKA','HAO','WAKABAYASHI'];
@@ -121,6 +123,50 @@
         {key:'barou', role:'FWD', x:0.72, y:0.50},
         {key:'naruhaya', role:'MID', x:0.40, y:0.50}
       ]
+    },
+    second3v3b: {
+      id:'second3v3b', name:'SEGUNDA SELECCIÓN · 3 VS 3',
+      story: { order:3, requires:'second2v2' },
+      blueLabel:'ISAGI · NAGI · BAROU', redLabel:'REO · KUNIGAMI · CHIGIRI',
+      blueHeroes:['isagi','nagi','barou'],
+      redRivals:['reo','kunigami','chigiri'],
+      blueInfo:'Isagi · Nagi · Barou + Gagamaru',
+      redInfo:'Reo · Kunigami · Chigiri + Portero',
+      forcedHero:'isagi',
+      duration:120,
+      blueSlots:[
+        {key:'isagi', role:'FWD', x:0.76, y:0.50},
+        {key:'nagi', role:'DEF', x:0.40, y:0.32},
+        {key:'barou', role:'FWD', x:0.76, y:0.68}
+      ],
+      redSlots:[
+        {key:'reo', role:'MID', x:0.50, y:0.32},
+        {key:'kunigami', role:'DEF', x:0.40, y:0.68},
+        {key:'chigiri', role:'DEF', x:0.40, y:0.32}
+      ]
+    },
+    second4v4: {
+      id:'second4v4', name:'SEGUNDA SELECCIÓN · 4 VS 4',
+      story: { order:4, requires:'second3v3b' },
+      blueLabel:'ISAGI · BAROU · NAGI · CHIGIRI', redLabel:'RIN · BACHIRA · ARYU · TOKIMITSU',
+      blueHeroes:['isagi','barou','nagi','chigiri'],
+      redRivals:['rin','bachira','aryu','tokimitsu'],
+      blueInfo:'Isagi · Barou · Nagi · Chigiri + Gagamaru',
+      redInfo:'Rin · Bachira · Aryu · Tokimitsu + Portero',
+      forcedHero:'isagi',
+      duration:120,
+      blueSlots:[
+        {key:'isagi', role:'FWD', x:0.76, y:0.50},
+        {key:'barou', role:'FWD', x:0.76, y:0.68},
+        {key:'nagi', role:'DEF', x:0.40, y:0.32},
+        {key:'chigiri', role:'DEF', x:0.40, y:0.68}
+      ],
+      redSlots:[
+        {key:'rin', role:'FWD', x:0.76, y:0.50},
+        {key:'bachira', role:'DEF', x:0.40, y:0.32},
+        {key:'aryu', role:'MID', x:0.50, y:0.68},
+        {key:'tokimitsu', role:'MID', x:0.50, y:0.32}
+      ]
     }
   };
   // Story rivals always play at the "legendary" level, whatever difficulty the
@@ -146,7 +192,21 @@
         order:2,
         size:'2 VS 2',
         requires:'second3v3',
-        brief:'Con Isagi y Nagi, el capítulo final enfrenta a Barou y Naruhaya. Naruhaya pasa a Barou y desaparece.'
+        brief:'Con Isagi y Nagi, el segundo duelo enfrenta a Barou y Naruhaya. Naruhaya pasa a Barou y desaparece.'
+      },
+      {
+        matchId:'second3v3b',
+        order:3,
+        size:'3 VS 3',
+        requires:'second2v2',
+        brief:'Con Isagi, Nagi y Barou, el tercer duelo enfrenta a Reo, Kunigami y Chigiri.'
+      },
+      {
+        matchId:'second4v4',
+        order:4,
+        size:'4 VS 4',
+        requires:'second3v3b',
+        brief:'El cuarto duelo reúne a Isagi, Barou, Nagi y Chigiri contra Rin, Bachira, Aryu y Tokimitsu.'
       }
     ]
   };
@@ -194,7 +254,7 @@
   // === FORMATION CONSTANTS ===
 
   const BLUE_ROLES = {
-    isagi:'FWD', rin:'FWD', kaiser:'FWD',
+    isagi:'FWD', rin:'FWD', kaiser:'FWD', barou:'FWD',
     kurona:'MID', hiori:'MID', tokimitsu:'MID', aryu:'MID',
     nagi:'DEF', bachira:'DEF', chigiri:'DEF', yukimiya:'DEF',
     ness:'DEF', kunigami:'DEF', kiyora:'DEF'

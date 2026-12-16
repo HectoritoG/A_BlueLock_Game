@@ -393,7 +393,7 @@ class Ball {
   }
   // === RIVAL ON-BALL-DRIBBLE TRIGGER: Sae and Barou auto-use ability when gaining ball ===
   if(player.team === 'red' && player.activeCd <= 0 && !player.isHuman && prevTeam && prevTeam !== player.team){
-    if(player.rivalKey === 'barou'){
+    if(player.charKey === 'barou'){
       // Barou: Immediately activate zigzag shield charge
       player.useAbility();
     }
@@ -701,7 +701,7 @@ class Player {
         if(d < PLAYER_R * (this.size + owner.size) + 18){
           const blocked = owner.activeTimer > 0 || owner.shieldTimer > 0 || owner.receiveImmunity > 0 ||
             (owner.nagiCharge > 0 && owner.charKey === 'nagi') ||
-            (owner.nagiCharge > 0 && owner.heroKey === 'rin' && owner.isAwakened);
+            (owner.nagiCharge > 0 && owner.charKey === 'rin' && owner.isAwakened);
           if(!blocked){
             owner.hasBall = false;
             G.ball.beOwnedBy(this);
@@ -740,7 +740,7 @@ class Player {
       if(!feintTriggered){
         const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
         const goalAng = angleTo(this, {x:goalX, y:FIELD.y+FIELD.h/2});
-        if(this.heroKey === 'rin'){
+        if(this.charKey === 'rin'){
           // RIN: the slow/freeze is applied once when the ability starts.
           this.vx *= 0.8; this.vy *= 0.8;
         } else {
@@ -752,8 +752,8 @@ class Player {
           const offBallTrapShot = this.nagiOffBallShot;
           this.doShoot(true);
           G.cameraShake = 10;
-          const chargeColor = this.heroKey === 'rin' ? (HEROES.rin.color) : (HEROES.nagi.color);
-          const particleCount = this.heroKey === 'rin' ? 30 : 40;
+          const chargeColor = this.charKey === 'rin' ? (HEROES.rin.color) : (HEROES.nagi.color);
+          const particleCount = this.charKey === 'rin' ? 30 : 40;
           spawnParticles(this.x, this.y, chargeColor, particleCount);
           audio.shoot(); audio.cheer(0.15);
           if(offBallTrapShot) showAbilityNotif('TRAP SHOT!', '#b14aed');
@@ -1056,11 +1056,11 @@ class Player {
           if(opp.activeTimer > 0 && opp.charKey === 'bachira' && opp.isAwakened) chance = 0;
           if(opp.bachiraBallImmune > 0) chance = 0; // Bachira combo immune
           if(opp.saeBallImmune > 0) chance = 0; // Sae Divine Destruction combo immune
-          if(opp.rivalKey === 'barou' && opp.activeTimer > 0) chance = 0; 
+          if(opp.charKey === 'barou' && opp.activeTimer > 0) chance = 0; 
           if(opp.shieldTimer > 0) chance = 0; // Shield blocks tackles 
           if(opp.receiveImmunity > 0) chance = 0; // Brief immunity after receiving the ball
           if(opp.nagiCharge > 0 && opp.charKey === 'nagi') chance = 0; // Nagi charge immune
-          if(opp.nagiCharge > 0 && opp.heroKey === 'rin' && opp.isAwakened) chance = 0; // Awakened Rin time-freeze charge immune
+          if(opp.nagiCharge > 0 && opp.charKey === 'rin' && opp.isAwakened) chance = 0; // Awakened Rin time-freeze charge immune
           if(rng() < chance){
             opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff88', 15);
             this.tackleActive = 0; audio.tackle(); trackTackle(this); addCombo(this.team, 'tackle', this.x, this.y); return;
@@ -1095,7 +1095,7 @@ class Player {
     }
 
     if(this.activeTimer > 0){
-      if(this.rivalKey === 'barou'){
+      if(this.charKey === 'barou'){
         for(const p of G.players){
           if(p.team === this.team) continue;
           if(p.isControlImmune()) continue;
@@ -1106,11 +1106,11 @@ class Player {
           }
         }
       }
-      if(this.heroKey === 'chigiri' || this.heroKey === 'kurona' || this.rivalKey === 'shidou'){
+      if(this.charKey === 'chigiri' || this.heroKey === 'kurona' || this.rivalKey === 'shidou'){
         for(const opp of G.players){
           if(opp.team === this.team || !opp.hasBall) continue;
           if(opp.nagiCharge > 0 && opp.charKey === 'nagi') continue; // Nagi charge immune
-          if(opp.nagiCharge > 0 && opp.heroKey === 'rin' && opp.isAwakened) continue; // Awakened Rin time-freeze charge immune
+          if(opp.nagiCharge > 0 && opp.charKey === 'rin' && opp.isAwakened) continue; // Awakened Rin time-freeze charge immune
           if(opp.receiveImmunity > 0) continue; // Brief immunity after receiving the ball
           if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 6){ opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff00', 12); break; }
         }
@@ -1308,7 +1308,7 @@ class Player {
         }
       }
     }
-    else if(this.heroKey === 'chigiri'){
+    else if(this.charKey === 'chigiri'){
       this.dashTimer = config.activeDuration;
       spawnParticles(this.x, this.y, '#e8365d', 25);
       // Chigiri awakened: mini dash burst (half tackle)
@@ -1397,7 +1397,7 @@ class Player {
         showAbilityNotif('TRAP', config.color);
       }
     }
-    else if(this.heroKey === 'rin'){
+    else if(this.charKey === 'rin'){
       // RIN: charge a curved shot while slowing everyone else
       if(this.hasBall){
         const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
@@ -1708,7 +1708,7 @@ class Player {
             if(owner.shieldTimer > 0) stealChance = 0;
             if(owner.receiveImmunity > 0) stealChance = 0;
             if(owner.nagiCharge > 0 && owner.charKey === 'nagi') stealChance = 0; // Nagi charge immune
-            if(owner.nagiCharge > 0 && owner.heroKey === 'rin' && owner.isAwakened) stealChance = 0; // Awakened Rin time-freeze charge immune
+            if(owner.nagiCharge > 0 && owner.charKey === 'rin' && owner.isAwakened) stealChance = 0; // Awakened Rin time-freeze charge immune
             if(rng() < stealChance){
               owner.hasBall = false; G.ball.beOwnedBy(this);
               spawnParticles(this.x, this.y, '#b14aed', 20);
@@ -1730,7 +1730,7 @@ class Player {
       if(this.rivalKey === 'reo') showAbilityNotif('⚡ COPYCAT ⚡', '#b14aed');
       spawnParticles(this.x, this.y, config.color, 25);
     }
-    else if(this.rivalKey === 'barou'){
+    else if(this.charKey === 'barou'){
       // Barou active: zigzag shield charge toward goal
       this.dashTimer = config.activeDuration;
       this.shieldTimer = config.activeDuration;
@@ -2093,7 +2093,7 @@ class Player {
     const accuracy = this.shotAccuracy * (isAbility ? 1.5 : 1.0);
     
     // BAROU PASSIVE: Aim far from goalkeeper
-    if(this.rivalKey === 'barou'){
+    if(this.charKey === 'barou'){
       const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
       if(gk){
         const gkY = gk.y;
@@ -2112,7 +2112,7 @@ class Player {
     if(!isAbility){ const d = dist(this, {x:goalX, y:goalY}); const noise = (1 - clamp(accuracy, 0, 1.5)) * 0.15 * (d / 400); angle += (rng() - 0.5) * noise; }
     let power, height, curve;
     if(isAbility){
-      if(this.heroKey === 'rin'){
+      if(this.charKey === 'rin'){
         // Far post based on SHOOTER position (not GK)
         const shooterAboveCenter = this.y < goalY;
         // Far post = the one furthest from the shooter's vertical position
@@ -2227,7 +2227,7 @@ class Player {
     }
     
     // Rin curved shot: set homing target to far post based on shooter position
-    if(isAbility && this.heroKey === 'rin'){
+    if(isAbility && this.charKey === 'rin'){
       const goalYC = FIELD.y + FIELD.h / 2;
       const shooterAboveCenter = this.y < goalYC;
       G.ball.rinCurved = true;

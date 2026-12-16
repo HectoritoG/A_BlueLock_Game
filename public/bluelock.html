@@ -2640,22 +2640,22 @@ function handleBallOwner(player, dt, goalX){
       if(dToGoal < 240) chance = 0.10 * shootMult;
       if(dToGoal < 140) chance = 0.25 * shootMult;
       if(dToGoal < 70) chance = 0.5 * shootMult;
-      if(player.heroKey === 'rin') chance *= 2.5;
+      if(player.charKey === 'rin') chance *= 2.5;
       if(player.charKey === 'isagi' && dToGoal < 300) chance *= 2;
       if(player.rivalKey === 'shidou') chance *= 3.5;
-      if(player.rivalKey === 'barou' || player.rivalKey === 'kunigami' || player.charKey === 'tokimitsu') chance *= 2.5;
+      if(player.charKey === 'barou' || player.charKey === 'kunigami' || player.charKey === 'tokimitsu') chance *= 2.5;
       if(player.rivalKey === 'rinpxg') chance *= 3.0;
     }
 
     if(player.activeCd <= 0 && player.charKey){
       const abMult = player.rivalKey ? DIFFICULTY[getEffectiveDifficulty()].rivalAbility : (allyAI ? 3.0 : 1.0);
-      if(player.heroKey === 'rin' && dToGoal < 350){ if(Math.random() < 0.1 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(player.charKey === 'rin' && dToGoal < 350){ if(Math.random() < 0.1 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.charKey === 'nagi' && dToGoal < 240){ if(Math.random() < 0.08 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.charKey === 'bachira'){
         const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < (allyAI ? 90 : 60));
         if(opps.length >= (allyAI ? 1 : 2) && Math.random() < 0.08 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; }
       }
-      if(player.heroKey === 'chigiri' && dToGoal > 100){
+      if(player.charKey === 'chigiri' && dToGoal > 100){
         const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < (allyAI ? 90 : 70));
         if(opps.length > 0 && Math.random() < 0.06 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; }
       }
@@ -2681,7 +2681,7 @@ function handleBallOwner(player, dt, goalX){
       if(player.heroKey === 'kunigami' && dToGoal < 700){ if(Math.random() < 0.25 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'shidou' && dToGoal < 600){ if(Math.random() < 0.55 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'kunigami' && dToGoal < 600){ if(Math.random() < 0.35 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
-      if(player.rivalKey === 'barou' && dToGoal < 450){ if(Math.random() < 0.30 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(player.charKey === 'barou' && dToGoal < 450){ if(Math.random() < 0.30 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'sae'){ 
         // Awakened Sae: Divine Destruction dribble + shot combo near goal.
         if(player.isAwakened && player.hasBall && player.team === 'red' && player.x < FIELD.x + FIELD.w/2){
@@ -2750,12 +2750,12 @@ function handleBallOwner(player, dt, goalX){
   for(const opp of G.players){ if(opp.team === player.team) continue; const d = dist(player, opp); if(d < 55){ const away = normalize({x: player.x - opp.x, y: player.y - opp.y}); dir.x += away.x * 0.6; dir.y += away.y * 0.6; } }
   dir = normalize(dir); let speed = player.speed * 0.95;
   speed *= getSlowMultiplier(player);
-  if(player.activeTimer > 0 && player.heroKey === 'chigiri') speed *= (player.isAwakened ? 1.7 : 1.3);
+  if(player.activeTimer > 0 && player.charKey === 'chigiri') speed *= (player.isAwakened ? 1.7 : 1.3);
   if(player.activeTimer > 0 && player.charKey === 'bachira') speed *= 1.0; // No speed boost, only pushback
   if(player.activeTimer > 0 && player.heroKey === 'kiyora') speed *= (player.isAwakened ? 1.4 : 1.3);
   speed *= getIsagiDirectShotSpeedMult(player);
   if(player.rivalKey === 'sae' && player.saeFlowTimer > 0) speed *= 1.35;
-  if(player.dashTimer > 0 && player.rivalKey === 'barou') speed *= 1.6;
+  if(player.dashTimer > 0 && player.charKey === 'barou') speed *= 1.6;
   if(player.dashTimer > 0 && player.rivalKey === 'kunigami') speed *= 1.5;
   if(player.dashTimer > 0 && player.heroKey === 'yukimiya') speed *= 1.0; // No speed boost, only feint/stun
   player.vx += dir.x * speed * AI_MOVE_ACCEL; player.vy += dir.y * speed * AI_MOVE_ACCEL;
@@ -3218,9 +3218,9 @@ function getActivePlayer(){
 }
 function switchHero(){ const current = getActivePlayer(); if(!current) return; const heroes = G.players.filter(p => p.team === 'blue' && p.type === 'hero'); const idx = heroes.indexOf(current); const next = heroes[(idx + 1) % heroes.length]; if(next) switchToHumanPlayer(next); }
 function switchToHumanPlayer(player){ if(!player || player.team !== 'blue' || player.type !== 'hero') return false; const current = getActivePlayer(); if(current === player){ G._cachedHuman = player; return true; } if(current){ current.cancelShotCharge(); current.isHuman = false; } player.isHuman = true; G._cachedHuman = player; updateHeroPanel(player); return true; }
-function updateHumanPlayer(dt){ const p = getActivePlayer(); if(!p) return; suppressControlEffects(p); if(p.stunTimer > 0 || p.nagiCharge > 0 || p.freezeTimer > 0 || p.kiyoraSpinTimer > 0) return; let mx = 0, my = 0; if(keys['KeyW'] || keys['ArrowUp'] || keys['_mW']) my -= 1; if(keys['KeyS'] || keys['ArrowDown'] || keys['_mS']) my += 1; if(keys['KeyA'] || keys['ArrowLeft'] || keys['_mA']) mx -= 1; if(keys['KeyD'] || keys['ArrowRight'] || keys['_mD']) mx += 1; if(mx !== 0 || my !== 0){ const l = Math.hypot(mx, my); mx /= l; my /= l; let speed = p.speed; if(p.activeTimer > 0 && p.heroKey === 'chigiri') speed *= (p.isAwakened ? 1.5 : 1.3);
+function updateHumanPlayer(dt){ const p = getActivePlayer(); if(!p) return; suppressControlEffects(p); if(p.stunTimer > 0 || p.nagiCharge > 0 || p.freezeTimer > 0 || p.kiyoraSpinTimer > 0) return; let mx = 0, my = 0; if(keys['KeyW'] || keys['ArrowUp'] || keys['_mW']) my -= 1; if(keys['KeyS'] || keys['ArrowDown'] || keys['_mS']) my += 1; if(keys['KeyA'] || keys['ArrowLeft'] || keys['_mA']) mx -= 1; if(keys['KeyD'] || keys['ArrowRight'] || keys['_mD']) mx += 1; if(mx !== 0 || my !== 0){ const l = Math.hypot(mx, my); mx /= l; my /= l; let speed = p.speed; if(p.activeTimer > 0 && p.charKey === 'chigiri') speed *= (p.isAwakened ? 1.5 : 1.3);
   if(p.activeTimer > 0 && p.charKey === 'bachira') speed *= 1.0;
-  if(p.activeTimer > 0 && p.heroKey === 'kiyora') speed *= (p.isAwakened ? 1.4 : 1.3); speed *= getIsagiDirectShotSpeedMult(p); if(p.rivalKey === 'sae' && p.saeFlowTimer > 0) speed *= 1.35; if(p.dashTimer > 0 && p.heroKey === 'yukimiya') speed *= 1.0; if(p.hasBall && p.heroKey !== 'bachira' && p.heroKey !== 'chigiri' && p.heroKey !== 'yukimiya' && p.heroKey !== 'kurona' && p.heroKey !== 'kiyora') speed *= 0.9; speed *= getSlowMultiplier(p); p.vx += mx * speed * HUMAN_MOVE_ACCEL; p.vy += my * speed * HUMAN_MOVE_ACCEL; } }
+  if(p.activeTimer > 0 && p.heroKey === 'kiyora') speed *= (p.isAwakened ? 1.4 : 1.3); speed *= getIsagiDirectShotSpeedMult(p); if(p.rivalKey === 'sae' && p.saeFlowTimer > 0) speed *= 1.35; if(p.dashTimer > 0 && p.heroKey === 'yukimiya') speed *= 1.0; if(p.hasBall && p.charKey !== 'bachira' && p.charKey !== 'chigiri' && p.charKey !== 'yukimiya' && p.charKey !== 'kurona' && p.charKey !== 'kiyora') speed *= 0.9; speed *= getSlowMultiplier(p); p.vx += mx * speed * HUMAN_MOVE_ACCEL; p.vy += my * speed * HUMAN_MOVE_ACCEL; } }
 
 function readGuestInput(){
   return {
@@ -3324,7 +3324,7 @@ function updateRemotePlayer(dt){
     const l = Math.hypot(mx, my);
     mx /= l; my /= l;
     let speed = p.speed;
-    if(p.activeTimer > 0 && p.heroKey === 'chigiri') speed *= (p.isAwakened ? 1.5 : 1.3);
+    if(p.activeTimer > 0 && p.charKey === 'chigiri') speed *= (p.isAwakened ? 1.5 : 1.3);
     if(p.activeTimer > 0 && p.heroKey === 'kiyora') speed *= (p.isAwakened ? 1.4 : 1.3);
     speed *= getIsagiDirectShotSpeedMult(p);
     if(p.rivalKey === 'sae' && p.saeFlowTimer > 0) speed *= 1.35;
@@ -3705,7 +3705,7 @@ function drawKarasuCrow(){
 }
 
 function isBarouLionActive(p){
-  return !!p && p.activeTimer > 0 && (p.heroKey === 'barou' || p.rivalKey === 'barou');
+  return !!p && p.activeTimer > 0 && p.charKey === 'barou';
 }
 
 function updateBarouLionAura(dt){
@@ -4355,7 +4355,7 @@ function renderFrame(now){
     ctx.restore();
   }
   // === RIN CHARGE ANIMATION VISUAL ===
-  const rinCharging = G.players.find(p => p.heroKey === 'rin' && p.nagiCharge > 0);
+  const rinCharging = G.players.find(p => p.charKey === 'rin' && p.nagiCharge > 0);
   if(rinCharging){
     const rp = rinCharging;
     const sx = rp.x - camX, sy = rp.y - camY;
