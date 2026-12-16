@@ -63,7 +63,7 @@
       const panel = doc.getElementById('heroPanel');
       if (name) name.textContent = h.name;
       if (passive) passive.textContent = h.passive;
-      if (active) active.textContent = h.active;
+      if (active) active.textContent = (!G.storyMode && h.normalActive) ? h.normalActive : h.active;
       if (panel) panel.style.setProperty('--hero-color', h.color);
     }
 

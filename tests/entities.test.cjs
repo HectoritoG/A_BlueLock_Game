@@ -308,8 +308,9 @@ test('player movement damping gives the same result at 60 Hz and 120 Hz', () => 
   assert.ok(Math.abs(at60 - at120) < 0.02, 'player damping must not depend on the step rate');
 });
 
-test('Tokimitsu shield charge pushes nearby rivals and grants a shield', () => {
+test('Tokimitsu shield charge pushes nearby rivals and grants a shield in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
@@ -323,8 +324,9 @@ test('Tokimitsu shield charge pushes nearby rivals and grants a shield', () => {
   assert.ok(rival.stunTimer > 0, 'nearby rivals must be stunned by the charge');
 });
 
-test('Aryu claims nearby aerial balls with his long reach and mini dashes', () => {
+test('Aryu claims nearby aerial balls with his long reach and mini dashes in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
@@ -339,8 +341,9 @@ test('Aryu claims nearby aerial balls with his long reach and mini dashes', () =
   assert.ok(aryu.dashTimer > 0);
 });
 
-test('Aryu intercepts an aerial shot without using the ability', () => {
+test('Aryu intercepts an aerial shot without using the ability in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
@@ -354,8 +357,9 @@ test('Aryu intercepts an aerial shot without using the ability', () => {
   assert.equal(ball.owner, aryu, 'Aryu must stop a high shot inside his reach');
 });
 
-test('Naruhaya is faster off the ball and vanishes to steal on contact', () => {
+test('Naruhaya is faster off the ball and vanishes to steal on contact in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
@@ -379,8 +383,9 @@ test('Naruhaya is faster off the ball and vanishes to steal on contact', () => {
   assert.equal(naruhaya.speed, naruhaya.charData.speed, 'carrying the ball drops the speed boost');
 });
 
-test('Naruhaya passes to Barou before vanishing', () => {
+test('Naruhaya passes to Barou before vanishing in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
@@ -396,8 +401,9 @@ test('Naruhaya passes to Barou before vanishing', () => {
   assert.ok(naruhaya.invisibleTimer > 0, 'he vanishes after the pass');
 });
 
-test('Barou zigzag charge keeps a contained range with sharp lateral turns', () => {
+test('Barou zigzag charge keeps a contained range with sharp lateral turns in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   const ball = new Ball();
   runtime.G.ball = ball;
@@ -442,8 +448,9 @@ test('Barou zigzag charge keeps a contained range with sharp lateral turns', () 
   assert.ok(turns >= 3, 'the lateral direction must flip several times (hard zigzag turns)');
 });
 
-test('blue Tokimitsu and Aryu keep their kits on the playable side', () => {
+test('blue Tokimitsu and Aryu keep their kits on the playable side in story mode', () => {
   const runtime = createRuntime();
+  runtime.G.storyMode = true;
   const { Ball, Player } = createEntityClasses(runtime);
   runtime.G.ball = new Ball();
   const tokimitsu = new Player(100, 400, 'blue', 'hero', 'tokimitsu', 'MID');
@@ -461,4 +468,120 @@ test('blue Tokimitsu and Aryu keep their kits on the playable side', () => {
   runtime.G.ball.vx = -20;
   assert.equal(aryu.useAbility(), true);
   assert.equal(runtime.G.ball.owner, aryu, 'blue Aryu claims aerial balls too');
+});
+
+test('normal Tokimitsu keeps the original Power Dash without a story shield', () => {
+  const runtime = createRuntime();
+  const notes = [];
+  runtime.helpers.showAbilityNotif = text => notes.push(text);
+  const { Ball, Player } = createEntityClasses(runtime);
+  runtime.G.ball = new Ball();
+  const tokimitsu = new Player(100, 400, 'red', 'hero', 'tokimitsu', 'MID');
+  const rival = new Player(130, 400, 'blue', 'hero', 'isagi', 'MID');
+  runtime.G.players = [tokimitsu, rival];
+
+  assert.equal(tokimitsu.useAbility(), true);
+  assert.equal(tokimitsu.shieldTimer, 0, 'the story shield must not leak into normal mode');
+  assert.ok(Math.hypot(rival.vx, rival.vy) > 0, 'the dash still pushes nearby rivals');
+  assert.ok(rival.stunTimer > 0, 'the dash still stuns nearby rivals');
+  assert.ok(notes.includes('POWER DASH!'));
+  assert.ok(!notes.includes('SHIELD CHARGE!'));
+
+  const awakened = new Player(100, 400, 'red', 'hero', 'tokimitsu', 'MID');
+  awakened.isAwakened = true;
+  runtime.G.players = [awakened];
+  notes.length = 0;
+  assert.equal(awakened.useAbility(), true);
+  assert.equal(awakened.shieldTimer, 0);
+  assert.ok(notes.includes('HERO SHOT!'));
+  assert.ok(!notes.includes('HERO SHIELD!'));
+});
+
+test('normal Aryu keeps the original tackle-dash kit without story aerial reach', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const aryu = new Player(100, 400, 'red', 'hero', 'aryu', 'MID');
+  const shooter = new Player(600, 400, 'blue', 'hero', 'isagi', 'FWD');
+  runtime.G.players = [aryu, shooter];
+  ball.state = 'shot';
+  ball.x = 180;
+  ball.y = 400;
+  ball.z = 40;
+  ball.vx = -20;
+  ball.vy = 0;
+  ball.lastShooter = shooter;
+
+  assert.equal(aryu.useAbility(), true);
+  assert.equal(aryu.interceptActive, 0, 'Graceful Tackle must not arm the story aerial window');
+  assert.equal(ball.owner, null, 'normal Aryu must not claim an aerial ball');
+  assert.equal(aryu.hasBall, false);
+  assert.equal(aryu.tackleCd, 2.0);
+  assert.equal(aryu.tackleActive, 0.5);
+  assert.ok(Math.hypot(aryu.vx, aryu.vy) > 20, 'normal Graceful Tackle keeps the fast dash');
+
+  ball.update(1 / 60);
+  assert.notEqual(ball.owner, aryu, 'normal Aryu must not intercept high shots automatically');
+});
+
+test('normal Naruhaya does not get the story off-ball boost, invisibility or phantom steal', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const naruhaya = new Player(100, 400, 'red', 'hero', 'naruhaya', 'MID');
+  const carrier = new Player(140, 400, 'blue', 'hero', 'isagi', 'MID');
+  carrier.hasBall = true;
+  ball.owner = carrier;
+  ball.state = 'owned';
+  runtime.G.players = [naruhaya, carrier];
+
+  naruhaya.update(1 / 60);
+  assert.equal(naruhaya.speed, naruhaya.charData.speed, 'normal Naruhaya keeps his base speed');
+
+  assert.equal(naruhaya.useAbility(), true);
+  assert.equal(naruhaya.invisibleTimer, 0, 'the story invisibility must not activate in normal mode');
+
+  naruhaya.update(1 / 60);
+  assert.equal(carrier.hasBall, true, 'normal Naruhaya must not steal on contact');
+  assert.equal(ball.owner, carrier);
+});
+
+test('normal Barou keeps the additive zigzag path and shield charge baseline', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const startX = 1000;
+  const barou = new Player(startX, 400, 'red', 'hero', 'barou', 'FWD');
+  runtime.G.players = [barou];
+  ball.owner = barou;
+  ball.state = 'owned';
+  barou.hasBall = true;
+
+  assert.equal(barou.useAbility(), true);
+  assert.equal(barou.barouZigzag, true);
+  assert.ok(barou.shieldTimer > 0, 'the original Barou charge keeps its shield');
+  assert.equal(barou.barouZigzagPhase, 0);
+
+  for (let i = 0; i < 60; i++) {
+    barou.update(1 / 60);
+    assert.equal(barou.barouZigzagPhase, 0, 'the story square-wave timer must stay unused in normal mode');
+  }
+  assert.ok(startX - barou.x > 300, 'the normal charge still travels toward the rival goal');
+});
+
+test('normal mode does not apply the story World Quintet fallback burst', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  runtime.G.ball = new Ball();
+  const adam = new Player(500, 400, 'red', 'hero', 'adam', 'MID');
+  const rival = new Player(530, 400, 'blue', 'hero', 'isagi', 'MID');
+  runtime.G.players = [adam, rival];
+
+  assert.equal(adam.useAbility(), true);
+  assert.equal(adam.vx, 0, 'the generic story burst must not move normal entities');
+  assert.equal(adam.vy, 0);
+  assert.equal(rival.stunTimer, 0, 'the generic story shockwave must not stun in normal mode');
 });

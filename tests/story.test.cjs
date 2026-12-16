@@ -125,3 +125,20 @@ test('story matches define fixed slot lists', () => {
     assert.deepEqual(match.redSlots.map(s => s.key), match.redRivals, matchId + ' redSlots must match redRivals');
   }
 });
+
+test('story-only gameplay triggers are gated so normal matches stay isolated', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
+  assert.match(html, /function getEffectiveDifficulty\(\)\{\s*return G\.storyMode \? STORY_DIFFICULTY : \(G\.difficulty \|\| 'normal'\);/);
+  assert.match(html, /if\(G\.storyMode && player\.activeCd <= 0 && player\.aiTimer <= 0 && player\.charKey\)\{/);
+  assert.match(html, /if\(player\.rivalKey === 'barou' \|\| player\.rivalKey === 'kunigami' \|\| player\.rivalKey === 'tokimitsu' \|\|/);
+  assert.match(html, /\(G\.storyMode && \(player\.charKey === 'barou' \|\| player\.charKey === 'kunigami' \|\| player\.charKey === 'tokimitsu'\)\)\)/);
+  assert.match(html, /G\.storyMode = !!match\.story;/);
+});
+
+test('normal mode roster keeps the original Tokimitsu ability labels', () => {
+  assert.equal(constants.RIVALS.tokimitsu.active, 'Shield Charge');
+  assert.equal(constants.RIVALS.tokimitsu.normalActive, 'Power Dash');
+  assert.equal(constants.RIVALS.tokimitsu.normalAwakenName, 'Hero Shot');
+});

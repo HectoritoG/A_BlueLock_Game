@@ -295,7 +295,7 @@ class Ball {
     // Unlike the normal trap check (z < 15), Aryu can claim balls and shots
     // out of the air. His tall frame makes the reach generous even before he
     // activates Graceful Tackle, which widens it even more.
-    if((this.state === 'shot' || this.state === 'free') && this.z < 70 && !this.shidouGuaranteed && !this.saeGuaranteed){
+    if(G.storyMode && (this.state === 'shot' || this.state === 'free') && this.z < 70 && !this.shidouGuaranteed && !this.saeGuaranteed){
       for(const p of G.players){
         if(p.charKey !== 'aryu' || p.stunTimer > 0 || p.aryuReachCd > 0) continue;
         if(this.lastShooter && this.lastShooter.team === p.team) continue; // never stop his own shot
@@ -582,7 +582,7 @@ class Player {
   update(dt){
     // Naruhaya is a phantom off the ball: he runs faster until he takes control
     // of it. Set the speed absolutely every frame so it never compounds.
-    if(this.charKey === 'naruhaya' && this.charData){
+    if(G.storyMode && this.charKey === 'naruhaya' && this.charData){
       this.speed = this.charData.speed * (this.hasBall ? 1 : NARUHAYA_OFFBALL_SPEED);
     }
     if(this.tackleCd > 0) this.tackleCd -= dt * (this.isAwakened && (this.charKey === 'isagi' || this.heroKey === 'hiori' || this.heroKey === 'kurona') ? 1.4 : 1.0);
@@ -780,22 +780,34 @@ class Player {
       const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
       const goalY = FIELD.y + FIELD.h/2;
       const toGoal = normalize({x: goalX - this.x, y: goalY - this.y});
-      // Sharp, angular zigzag: the lateral direction flips at fixed intervals
-      // (square wave) instead of a smooth sine, so the charge traces straight
-      // diagonal segments with hard turns (~90° between segments). Velocity is
-      // set directly each frame so each segment stays straight, and the
-      // forward speed is tuned down so the charge covers about 40% of the old
-      // range instead of flying across the whole pitch.
       const perpX = -toGoal.y;
       const perpY = toGoal.x;
-      this.barouZigzagPhase += dt;
-      const segDuration = this.isAwakened ? 0.18 : 0.22;
-      const lateralDir = (Math.floor(this.barouZigzagPhase / segDuration) % 2 === 0) ? 1 : -1;
-      const forwardSpeed = this.isAwakened ? 8.2 : 7.0;
-      const lateralSpeed = this.isAwakened ? 7.6 : 6.5;
-      if(this.stunTimer <= 0 && this.freezeTimer <= 0){
-        this.vx = (toGoal.x * forwardSpeed) + (perpX * lateralSpeed * lateralDir);
-        this.vy = (toGoal.y * forwardSpeed) + (perpY * lateralSpeed * lateralDir);
+      if(G.storyMode){
+        // Story mode: sharp, angular zigzag. The lateral direction flips at
+        // fixed intervals (square wave) instead of a smooth sine, so the
+        // charge traces straight diagonal segments with hard turns (~90°
+        // between segments). Velocity is set directly each frame so each
+        // segment stays straight, and the forward speed is tuned down so the
+        // charge covers about 40% of the old range instead of flying across
+        // the whole pitch.
+        this.barouZigzagPhase += dt;
+        const segDuration = this.isAwakened ? 0.18 : 0.22;
+        const lateralDir = (Math.floor(this.barouZigzagPhase / segDuration) % 2 === 0) ? 1 : -1;
+        const forwardSpeed = this.isAwakened ? 8.2 : 7.0;
+        const lateralSpeed = this.isAwakened ? 7.6 : 6.5;
+        if(this.stunTimer <= 0 && this.freezeTimer <= 0){
+          this.vx = (toGoal.x * forwardSpeed) + (perpX * lateralSpeed * lateralDir);
+          this.vy = (toGoal.y * forwardSpeed) + (perpY * lateralSpeed * lateralDir);
+        }
+      } else {
+        // Normal mode keeps the original additive zigzag charge.
+        const zigzagFreq = 4.0;
+        const zigzagAmp = 6.0;
+        const zigzagPhase = performance.now() * 0.008 * zigzagFreq;
+        const zigzagOff = Math.sin(zigzagPhase) * zigzagAmp;
+        const chargeSpeed = this.speed * 0.4;
+        this.vx += (toGoal.x * chargeSpeed) + (perpX * zigzagOff * 0.15);
+        this.vy += (toGoal.y * chargeSpeed) + (perpY * zigzagOff * 0.15);
       }
       // Shield visual
       spawnParticles(this.x + (rng()-0.5)*30, this.y + (rng()-0.5)*30, '#ffd700', 1);
@@ -1082,7 +1094,7 @@ class Player {
 
     // NARUHAYA: while invisible (or inside his active window) he steals the
     // ball instantly on contact with the carrier.
-    if(this.charKey === 'naruhaya' && (this.invisibleTimer > 0 || this.activeTimer > 0) && !this.hasBall){
+    if(G.storyMode && this.charKey === 'naruhaya' && (this.invisibleTimer > 0 || this.activeTimer > 0) && !this.hasBall){
       for(const opp of G.players){
         if(opp.team === this.team || !opp.hasBall) continue;
         if(opp.receiveImmunity > 0 || opp.shieldTimer > 0 || opp.isControlImmune()) continue;
@@ -1144,7 +1156,7 @@ class Player {
     }
     // Aryu reads shots the same way but with his long reach: he steps into
     // the trajectory while his graceful tackle window is open.
-    if(this.charKey === 'aryu' && this.interceptActive > 0 && G.ball.state === 'shot' && G.ball.z < 70){
+    if(G.storyMode && this.charKey === 'aryu' && this.interceptActive > 0 && G.ball.state === 'shot' && G.ball.z < 70){
       const goingToOurGoal = (this.team === 'red' && G.ball.vx < -1) || (this.team === 'blue' && G.ball.vx > 1);
       if(goingToOurGoal){
         const len = Math.hypot(G.ball.vx, G.ball.vy);
@@ -1288,7 +1300,8 @@ class Player {
     // fires the Five Stage Volley. The off-ball Trap dash is a separate entry,
     // so it does start the cooldown even while awakened.
     this.activeCd = (this.charKey === 'nagi' && this.isAwakened && !offBallNagiTrap) ? 0 : config.activeCooldown;
-    if(this.heroKey !== 'kaiser' && this.rivalKey !== 'sae' && !offBallNagiTrap) showAbilityNotif((this.isAwakened ? 'AWAKENED ' : '') + config.active, this.isAwakened ? '#ff00ff' : config.color);
+    const displayActive = (!G.storyMode && config.normalActive) ? config.normalActive : config.active;
+    if(this.heroKey !== 'kaiser' && this.rivalKey !== 'sae' && !offBallNagiTrap) showAbilityNotif((this.isAwakened ? 'AWAKENED ' : '') + displayActive, this.isAwakened ? '#ff00ff' : config.color);
     audio.ability();
     
     if(this.charKey === 'bachira'){
@@ -1856,22 +1869,28 @@ class Player {
       spawnParticles(this.x, this.y, '#ff4444', 15);
     }
     else if(this.charKey === 'aryu'){
-      // GRACEFUL TACKLE: open the long aerial reach and grab a ball that is
-      // already close, then flow straight into a mini dash.
-      this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 1.6 : 1.0);
-      this.tackleCd = 2.0; this.tackleActive = 0.5;
-      const ball = G.ball;
-      if(ball && (ball.state === 'free' || ball.state === 'shot') && !ball.shidouGuaranteed && !ball.saeGuaranteed &&
-         ball.z < 70 && !(ball.lastShooter && ball.lastShooter.team === this.team) &&
-         dist(this, ball) < PLAYER_R * this.size + BALL_R + (this.isAwakened ? 150 : 110)){
-        ball.beOwnedBy(this);
-        this.aryuMiniDash();
-        this.aryuReachCd = 1.5;
-        this.interceptActive = 0;
-        showAbilityNotif('AERIAL STEAL!', '#ff66aa');
-      }
       const dashDir = (Math.hypot(this.vx, this.vy) > 0.1) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-      this.vx += dashDir.x * 12; this.vy += dashDir.y * 12;
+      if(G.storyMode){
+        // GRACEFUL TACKLE: open the long aerial reach and grab a ball that is
+        // already close, then flow straight into a mini dash.
+        this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 1.6 : 1.0);
+        this.tackleCd = 2.0; this.tackleActive = 0.5;
+        const ball = G.ball;
+        if(ball && (ball.state === 'free' || ball.state === 'shot') && !ball.shidouGuaranteed && !ball.saeGuaranteed &&
+           ball.z < 70 && !(ball.lastShooter && ball.lastShooter.team === this.team) &&
+           dist(this, ball) < PLAYER_R * this.size + BALL_R + (this.isAwakened ? 150 : 110)){
+          ball.beOwnedBy(this);
+          this.aryuMiniDash();
+          this.aryuReachCd = 1.5;
+          this.interceptActive = 0;
+          showAbilityNotif('AERIAL STEAL!', '#ff66aa');
+        }
+        this.vx += dashDir.x * 12; this.vy += dashDir.y * 12;
+      } else {
+        // Normal mode: original Graceful Tackle (tackle + fast dash).
+        this.tackleCd = 2.0; this.tackleActive = 0.5;
+        this.vx += dashDir.x * 25; this.vy += dashDir.y * 25;
+      }
       spawnParticles(this.x, this.y, '#ff66aa', 12); audio.tackle();
     }
     else if(this.rivalKey === 'niko'){
@@ -2002,14 +2021,14 @@ class Player {
       audio.ability();
     }
     else if(this.charKey === 'tokimitsu'){
-      // SHIELD CHARGE: bulldoze past nearby rivals and keep a shield that
-      // blocks their tackles for a few seconds.
+      // Power Dash (normal) / Shield Charge (story): bulldoze past nearby
+      // rivals; story mode also keeps a shield that blocks tackles.
       const dashDir = (Math.hypot(this.vx, this.vy) > 0.5) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
       const dashSpeed = this.isAwakened ? 16 : 12;
       this.vx += dashDir.x * dashSpeed;
       this.vy += dashDir.y * dashSpeed;
       this.dashTimer = this.activeTimer;
-      this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
+      if(G.storyMode) this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
       const pushRadius = this.isAwakened ? 200 : 160;
       for(const p of G.players){
         if(p.team === this.team) continue;
@@ -2026,10 +2045,14 @@ class Player {
       }
       G.cameraShake = 10;
       spawnParticles(this.x, this.y, '#44aa44', 35);
-      showAbilityNotif(this.isAwakened ? 'HERO SHIELD!' : 'SHIELD CHARGE!', this.isAwakened ? '#ff00ff' : '#44aa44');
+      if(G.storyMode){
+        showAbilityNotif(this.isAwakened ? 'HERO SHIELD!' : 'SHIELD CHARGE!', this.isAwakened ? '#ff00ff' : '#44aa44');
+      } else {
+        showAbilityNotif(this.isAwakened ? 'HERO SHOT!' : 'POWER DASH!', this.isAwakened ? '#ff00ff' : '#44aa44');
+      }
       audio.ability();
     }
-    else if(this.charKey === 'naruhaya'){
+    else if(this.charKey === 'naruhaya' && G.storyMode){
       // PHANTOM PASS: lay the ball off to Barou, then vanish. While invisible
       // he is faster off the ball and steals it on contact (Player.update).
       const barou = G.players.find(p => p.team === this.team && p !== this && p.charKey === 'barou');
@@ -2063,9 +2086,9 @@ class Player {
       showAbilityNotif(this.isAwakened ? 'SHADOW NINJA!' : 'SHADOW STEP!', config.color);
       audio.ability();
     }
-    else {
+    else if(G.storyMode && (this.charKey === 'adam' || this.charKey === 'luna' || this.charKey === 'dada' || this.charKey === 'pablo')){
       // Generic world-class ability for extra rivals without a dedicated kit
-      // (e.g. the World Quintet): forward burst + small shockwave.
+      // (the World Quintet): forward burst + small shockwave.
       const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
       const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
       const burst = this.isAwakened ? 16 : 12;

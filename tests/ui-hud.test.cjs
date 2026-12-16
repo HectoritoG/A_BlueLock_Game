@@ -61,7 +61,13 @@ function createHudFixture() {
   let activePlayer = null;
   const hud = createHud({
     G,
-    HEROES: { isagi: { name: 'ISAGI', passive: 'P', active: 'A', color: '#00d9ff', activeCooldown: 10 } },
+    HEROES: {
+      isagi: { name: 'ISAGI', passive: 'P', active: 'A', color: '#00d9ff', activeCooldown: 10 },
+      tokimitsu: {
+        name: 'TOKIMITSU', passive: 'Power Forward', active: 'Shield Charge',
+        normalActive: 'Power Dash', color: '#44aa44', activeCooldown: 3.5
+      }
+    },
     RIVALS: { sae: { name: 'SAE', passive: 'Genius Passer', active: 'Genius Flow', color: '#ff8c00', activeCooldown: 5 } },
     FIELD: { w: 1000 },
     POWERUP_TYPES: {},
@@ -115,6 +121,23 @@ test('hero panel and cooldown support rival heroes for the guest', () => {
   assert.equal(doc.elements.awFill.style.width, '100%');
   assert.equal(doc.elements.awName.textContent, '¡DESPERTAR LISTO!');
   assert.equal(doc.elements.tName.textContent, 'TACLEADA LISTA');
+});
+
+test('hero panel shows the normal Tokimitsu ability outside story mode', () => {
+  const normal = createHudFixture();
+  const tokimitsu = {
+    heroKey: 'tokimitsu', rivalKey: null, activeCd: 0, awakening: 0,
+    isAwakened: false, tackleCd: 0
+  };
+  normal.setActivePlayer(tokimitsu);
+  normal.hud.updateHeroPanel(tokimitsu);
+  assert.equal(normal.doc.elements.hpActive.textContent, 'Power Dash');
+
+  const story = createHudFixture();
+  story.G.storyMode = true;
+  story.setActivePlayer(tokimitsu);
+  story.hud.updateHeroPanel(tokimitsu);
+  assert.equal(story.doc.elements.hpActive.textContent, 'Shield Charge');
 });
 
 test('notification and owner tag helpers handle missing owners', () => {
