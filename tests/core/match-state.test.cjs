@@ -9,6 +9,11 @@ test('createMatchState returns the default match state', () => {
   assert.equal(state.selectedHero, 'isagi');
   assert.equal(state.selectedMatch, 'japan');
   assert.equal(state.difficulty, 'normal');
+  assert.equal(state.storyMode, false);
+  assert.equal(state.storyLineup, null);
+  assert.equal(state.storyHalf, 'first');
+  assert.equal(state.storyHalftimeDone, false);
+  assert.equal(state.halftimeModalOpen, false);
   assert.equal(state.isMobile, false);
   assert.equal(state.matchDuration, 180);
   assert.equal(state.timeLeft, 180);

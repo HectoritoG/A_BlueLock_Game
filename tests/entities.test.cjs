@@ -585,3 +585,173 @@ test('normal mode does not apply the story World Quintet fallback burst', () => 
   assert.equal(adam.vy, 0);
   assert.equal(rival.stunTimer, 0, 'the generic story shockwave must not stun in normal mode');
 });
+
+test('hero Karasu uses Crow Defense only in story mode', () => {
+  const storyRuntime = createRuntime();
+  storyRuntime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(storyRuntime);
+  storyRuntime.G.ball = new Ball();
+  const hero = new Player(100, 400, 'blue', 'hero', 'karasu', 'MID');
+  storyRuntime.G.players = [hero];
+
+  assert.equal(hero.useAbility(), true);
+  assert.ok(hero.crowDefenseTimer > 0, 'hero Karasu must get the Crow Defense window');
+  assert.equal(hero.speedBuff, 1.08);
+  assert.equal(storyRuntime.G.karasuCrow.player, hero);
+
+  hero.activeCd = 0;
+  hero.isAwakened = true;
+  assert.equal(hero.useAbility(), true);
+  assert.equal(hero.crowDefenseTimer, 5.0);
+  assert.equal(hero.speedBuff, 1.12);
+
+  const normalRuntime = createRuntime();
+  const { Player: NormalPlayer } = createEntityClasses(normalRuntime);
+  const normalHero = new NormalPlayer(100, 400, 'blue', 'hero', 'karasu', 'MID');
+  assert.equal(normalHero.useAbility(), true);
+  assert.equal(normalHero.crowDefenseTimer, 0, 'normal hero Karasu must not receive the story kit');
+  assert.equal(normalHero.speedBuff, 1);
+  assert.equal(normalRuntime.G.karasuCrow, undefined);
+});
+
+test('hero Niko Time Stop freezes and slows rivals only in story mode', () => {
+  const storyRuntime = createRuntime();
+  storyRuntime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(storyRuntime);
+  storyRuntime.G.ball = new Ball();
+  const niko = new Player(100, 400, 'blue', 'hero', 'niko', 'DEF');
+  const rival = new Player(160, 400, 'red', 'hero', 'sendou', 'FWD');
+  const teammate = new Player(130, 400, 'blue', 'hero', 'isagi', 'FWD');
+  storyRuntime.G.players = [niko, rival, teammate];
+
+  assert.equal(niko.useAbility(), true);
+  assert.ok(rival.freezeTimer > 0, 'nearby rivals must be frozen');
+  assert.ok(rival.slowTimer > 0, 'nearby rivals must be slowed');
+  assert.equal(teammate.freezeTimer, 0, 'teammates must not be frozen');
+
+  niko.activeCd = 0;
+  niko.isAwakened = true;
+  const farRival = new Player(100 + 320, 400, 'red', 'hero', 'neru', 'DEF');
+  const nearRival = new Player(100 + 60, 400, 'red', 'hero', 'sendou', 'FWD');
+  storyRuntime.G.players = [niko, nearRival, farRival];
+  assert.equal(niko.useAbility(), true);
+  assert.ok(nearRival.freezeTimer > 1.2, 'awakened Time Stop freezes longer');
+  assert.ok(farRival.freezeTimer > 0, 'awakened Time Stop reaches farther');
+
+  const normalRuntime = createRuntime();
+  const { Ball: NormalBall, Player: NormalPlayer } = createEntityClasses(normalRuntime);
+  normalRuntime.G.ball = new NormalBall();
+  const normalNiko = new NormalPlayer(100, 400, 'blue', 'hero', 'niko', 'DEF');
+  const normalRival = new NormalPlayer(130, 400, 'red', 'hero', 'sendou', 'FWD');
+  normalRuntime.G.players = [normalNiko, normalRival];
+  assert.equal(normalNiko.useAbility(), true);
+  assert.equal(normalRival.freezeTimer, 0, 'normal mode must not freeze rivals');
+  assert.equal(normalRival.slowTimer, 0, 'normal mode must not slow rivals');
+});
+
+test('U20 rivals use their abilities in story mode and stay inert in normal mode', () => {
+  function makeStoryPlayer(key, role) {
+    const runtime = createRuntime();
+    runtime.G.storyMode = true;
+    const { Ball, Player } = createEntityClasses(runtime);
+    runtime.G.ball = new Ball();
+    const player = new Player(100, 400, 'red', 'hero', key, role || 'DEF');
+    runtime.G.players = [player];
+    return { runtime, player, Player, Ball };
+  }
+
+  const neru = makeStoryPlayer('neru');
+  assert.equal(neru.player.useAbility(), true);
+  assert.ok(Math.hypot(neru.player.vx, neru.player.vy) > 10, 'Neru must burst forward');
+  assert.ok(neru.player.burstTimer > 0);
+  assert.ok(neru.player.speedBuff > 1);
+  assert.ok(neru.player.dashTimer > 0);
+
+  const darai = makeStoryPlayer('darai');
+  assert.equal(darai.player.useAbility(), true);
+  assert.ok(darai.player.invisibleTimer > 0, 'Darai must glide invisibly');
+  assert.ok(Math.hypot(darai.player.vx, darai.player.vy) > 5);
+  darai.player.activeCd = 0;
+  darai.player.isAwakened = true;
+  assert.equal(darai.player.useAbility(), true);
+  assert.ok(darai.runtime.G.illusions.length >= 2, 'awakened Darai leaves illusions');
+
+  const niou = makeStoryPlayer('niou');
+  const niouRival = new niou.Player(130, 400, 'blue', 'hero', 'isagi', 'MID');
+  niou.runtime.G.players = [niou.player, niouRival];
+  assert.equal(niou.player.useAbility(), true);
+  assert.ok(niou.player.shieldTimer > 0);
+  assert.ok(niouRival.stunTimer > 0, 'Iron Push must stun nearby rivals');
+  assert.ok(Math.hypot(niouRival.vx, niouRival.vy) > 0, 'Iron Push must shove nearby rivals');
+
+  const kitsune = makeStoryPlayer('kitsunezato', 'FWD');
+  const kitsuneRival = new kitsune.Player(130, 400, 'blue', 'hero', 'isagi', 'MID');
+  kitsune.runtime.G.players = [kitsune.player, kitsuneRival];
+  assert.equal(kitsune.player.useAbility(), true);
+  assert.ok(Math.hypot(kitsune.player.vx, kitsune.player.vy) > 5);
+  assert.ok(kitsune.runtime.G.illusions.length >= 2, 'Phantom Feint leaves afterimages');
+  assert.ok(kitsuneRival.stunTimer > 0, 'Phantom Feint stuns pursuers');
+
+  const sendou = makeStoryPlayer('sendou', 'FWD');
+  sendou.player.hasBall = true;
+  sendou.runtime.G.ball.owner = sendou.player;
+  sendou.runtime.G.ball.state = 'owned';
+  assert.equal(sendou.player.useAbility(), true);
+  assert.equal(sendou.runtime.G.ball.state, 'shot', 'Star Shot must fire at goal');
+  assert.ok(Math.hypot(sendou.runtime.G.ball.vx, sendou.runtime.G.ball.vy) > 10);
+
+  // Normal mode: the same rivals must not activate the story kits.
+  for (const key of ['neru', 'darai', 'niou', 'kitsunezato', 'sendou']) {
+    const runtime = createRuntime();
+    const { Ball, Player } = createEntityClasses(runtime);
+    runtime.G.ball = new Ball();
+    const player = new Player(100, 400, 'red', 'hero', key, 'DEF');
+    const rival = new Player(130, 400, 'blue', 'hero', 'isagi', 'MID');
+    runtime.G.players = [player, rival];
+    assert.equal(player.useAbility(), true);
+    assert.equal(player.vx, 0, key + ' must not burst in normal mode');
+    assert.equal(player.vy, 0, key + ' must not burst in normal mode');
+    assert.equal(player.invisibleTimer, 0, key + ' must not turn invisible in normal mode');
+    assert.equal(player.shieldTimer, 0, key + ' must not get a story shield in normal mode');
+    assert.equal(player.interceptActive, 0, key + ' must not arm a story intercept in normal mode');
+    assert.equal(player.dashTimer, 0, key + ' must not dash in normal mode');
+    assert.equal(rival.stunTimer, 0, key + ' must not stun in normal mode');
+  }
+});
+
+test('Hayate Read Intercept claims nearby passes only in story mode', () => {
+  const storyRuntime = createRuntime();
+  storyRuntime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(storyRuntime);
+  const ball = new Ball();
+  storyRuntime.G.ball = ball;
+  const hayate = new Player(100, 400, 'red', 'hero', 'hayate', 'DEF');
+  const passer = new Player(400, 400, 'blue', 'hero', 'isagi', 'MID');
+  storyRuntime.G.players = [passer, hayate];
+  ball.state = 'pass';
+  ball.x = 150; ball.y = 400; ball.z = 0; ball.vx = -8; ball.vy = 0;
+  ball.lastPasser = passer;
+
+  assert.equal(hayate.useAbility(), true);
+  assert.ok(hayate.interceptActive > 0);
+  ball.update(1 / 60);
+  assert.equal(ball.owner, hayate, 'Hayate must claim a pass inside his read window');
+  assert.equal(hayate.hasBall, true);
+  assert.equal(hayate.interceptActive, 0, 'the read window is consumed on the claim');
+
+  const normalRuntime = createRuntime();
+  const { Ball: NormalBall, Player: NormalPlayer } = createEntityClasses(normalRuntime);
+  const normalBall = new NormalBall();
+  normalRuntime.G.ball = normalBall;
+  const normalHayate = new NormalPlayer(100, 400, 'red', 'hero', 'hayate', 'DEF');
+  const normalPasser = new NormalPlayer(400, 400, 'blue', 'hero', 'isagi', 'MID');
+  normalRuntime.G.players = [normalPasser, normalHayate];
+  normalBall.state = 'pass';
+  normalBall.x = 150; normalBall.y = 400; normalBall.z = 0; normalBall.vx = -8; normalBall.vy = 0;
+  normalBall.lastPasser = normalPasser;
+
+  assert.equal(normalHayate.useAbility(), true);
+  assert.equal(normalHayate.interceptActive, 0, 'normal Hayate must not arm the read window');
+  normalBall.update(1 / 60);
+  assert.notEqual(normalBall.owner, normalHayate, 'normal Hayate must not claim passes with a story read');
+});

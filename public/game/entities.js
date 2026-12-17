@@ -314,6 +314,28 @@ class Ball {
       }
     }
 
+    // === HAYATE: Read Intercept (U20 chapter) ===
+    // While his read window is open he steps into passes and loose balls near
+    // him and claims shots aimed at his goal.
+    if(G.storyMode && (this.state === 'free' || this.state === 'pass' || this.state === 'shot') && this.z < 60 &&
+       !this.shidouGuaranteed && !this.saeGuaranteed && !this.uninterceptablePass && !this.perfectHoming){
+      for(const p of G.players){
+        if(p.rivalKey !== 'hayate' || p.stunTimer > 0 || p.interceptActive <= 0) continue;
+        if(this.lastShooter && this.lastShooter.team === p.team) continue;
+        if(this.lastPasser && this.lastPasser.team === p.team) continue;
+        const reach = PLAYER_R * p.size + BALL_R + (p.isAwakened ? 130 : 85);
+        if(dist(this, p) < reach){
+          this.beOwnedBy(p);
+          p.interceptActive = 0;
+          spawnParticles(p.x, p.y, '#88d8b0', 22);
+          G.cameraShake = Math.max(G.cameraShake || 0, 4);
+          showAbilityNotif(p.isAwakened ? 'TOTAL READ!' : 'READ INTERCEPT!', '#88d8b0');
+          audio.intercept();
+          return;
+        }
+      }
+    }
+
     if((this.state === 'free' || this.state === 'shot') && this.z < 15){
       // Guaranteed shots cannot be intercepted by field players
       if((this.shidouGuaranteed || this.saeGuaranteed) && this.state === 'shot') { /* skip interception */ }
@@ -547,6 +569,7 @@ class Player {
     this.invisibleTimer = 0; 
     this.gkRushTimer = 0;
     this.crowDefenseTimer = 0;
+    this.burstTimer = 0;
     this.speedBuff = 1;
     this.aiTarget = null; this.tacticalLane = null;
     this.shieldTimer = 0;
@@ -693,7 +716,11 @@ class Player {
     // A short speed boost plus a steal when he touches the rival carrier.
     if(this.crowDefenseTimer > 0){
       this.crowDefenseTimer -= dt;
-      if(this.crowDefenseTimer <= 0){ this.crowDefenseTimer = 0; this.speedBuff = 1; }
+      if(this.crowDefenseTimer <= 0){ this.crowDefenseTimer = 0; if(this.burstTimer <= 0) this.speedBuff = 1; }
+    }
+    if(this.burstTimer > 0){
+      this.burstTimer -= dt;
+      if(this.burstTimer <= 0){ this.burstTimer = 0; if(this.crowDefenseTimer <= 0) this.speedBuff = 1; }
     }
     if(this.crowDefenseTimer > 0 && !this.hasBall && this.stunTimer <= 0 && this.freezeTimer <= 0){
       const owner = G.ball.owner;
@@ -1135,7 +1162,7 @@ class Player {
           if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 6){ opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff00', 12); break; }
         }
       }
-      if(this.rivalKey === 'karasu'){
+      if(this.rivalKey === 'karasu' || (G.storyMode && this.heroKey === 'karasu')){
         for(const p of G.players){ if(p.team === this.team) continue; if(p.isControlImmune()) continue; if(dist(this, p) < 100){ p.vx *= 0.7; p.vy *= 0.7; } }
       }
     }
@@ -1167,6 +1194,11 @@ class Player {
           moveToward(this, G.ball.x + nx * along, G.ball.y + ny * along, 1.5);
         }
       }
+    }
+    // HAYATE: while Read Intercept is active he steps toward the predicted
+    // ball path so his read window can claim passes, loose balls and shots.
+    if(G.storyMode && this.rivalKey === 'hayate' && this.interceptActive > 0 && G.ball.state !== 'owned'){
+      moveToward(this, G.ball.x + G.ball.vx * 5, G.ball.y + G.ball.vy * 5, 1.35);
     }
   }
 
@@ -1694,11 +1726,11 @@ class Player {
       showAbilityNotif(this.isAwakened ? 'POWER DASH!' : 'POWER DASH!', this.isAwakened ? '#ff00ff' : '#ff8c00');
       audio.ability();
     }
-    else if(this.rivalKey === 'karasu' || this.rivalKey === 'reo'){
+    else if(this.rivalKey === 'karasu' || this.rivalKey === 'reo' || (G.storyMode && this.heroKey === 'karasu')){
       this.dashTimer = config.activeDuration;
       // Karasu: CROW DEFENSE — a big speed boost for a few seconds plus a
       // steal on contact with the rival ball carrier.
-      if(this.rivalKey === 'karasu'){
+      if(this.rivalKey === 'karasu' || (G.storyMode && this.heroKey === 'karasu')){
         const crowLife = this.isAwakened ? 1.8 : 1.5;
         G.karasuCrow = {
           player: this,
@@ -1896,6 +1928,128 @@ class Player {
     else if(this.rivalKey === 'niko'){
       for(const p of G.players){ if(p.team !== this.team && !p.isControlImmune() && dist(this, p) < 200){ p.slowTimer = Math.max(p.slowTimer, this.isAwakened ? 3.0 : 2.0); } }
       spawnParticles(this.x, this.y, '#66ccff', 20);
+    }
+    else if(G.storyMode && this.heroKey === 'niko'){
+      // NIKO: TIME STOP — freezes and slows nearby rivals. Awakened widens the
+      // area and extends both control effects.
+      const radius = this.isAwakened ? 340 : 220;
+      const freezeTime = this.isAwakened ? 1.4 : 0.7;
+      const slowTime = this.isAwakened ? 4.0 : 2.5;
+      for(const p of G.players){
+        if(p.team === this.team || p.isControlImmune()) continue;
+        if(dist(this, p) < radius){
+          p.freezeTimer = Math.max(p.freezeTimer, freezeTime);
+          p.slowTimer = Math.max(p.slowTimer, slowTime);
+          spawnParticles(p.x, p.y, '#66ccff', 8);
+        }
+      }
+      spawnParticles(this.x, this.y, '#66ccff', this.isAwakened ? 30 : 20);
+      G.cameraShake = Math.max(G.cameraShake || 0, this.isAwakened ? 9 : 5);
+      showAbilityNotif(this.isAwakened ? 'ETERNAL LAG!' : 'TIME STOP!', '#66ccff');
+      audio.ability();
+    }
+    // === U20 JAPÓN ABILITIES (FINAL STORY CHAPTER) ===
+    else if(G.storyMode && this.rivalKey === 'neru'){
+      // NERU: BLITZ STEP — instant acceleration burst toward the rival goal.
+      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
+      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
+      const burst = this.isAwakened ? 24 : 18;
+      this.vx += Math.cos(goalAng) * burst;
+      this.vy += Math.sin(goalAng) * burst;
+      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
+      this.speedBuff = this.isAwakened ? 1.32 : 1.22;
+      this.burstTimer = this.isAwakened ? 2.4 : config.activeDuration;
+      spawnParticles(this.x, this.y, '#00d4ff', 26);
+      G.cameraShake = Math.max(G.cameraShake || 0, 4);
+      showAbilityNotif(this.isAwakened ? 'BLITZ OVERDRIVE!' : 'BLITZ STEP!', '#00d4ff');
+    }
+    else if(G.storyMode && this.rivalKey === 'darai'){
+      // DARAI: SHADOW GLIDE — vanishes from the pitch and glides forward.
+      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
+      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
+      const burst = this.isAwakened ? 20 : 15;
+      this.vx += Math.cos(goalAng) * burst;
+      this.vy += Math.sin(goalAng) * burst;
+      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
+      this.invisibleTimer = Math.max(this.invisibleTimer, this.isAwakened ? 2.6 : 1.5);
+      if(this.isAwakened){
+        for(let i = 0; i < 2; i++) G.illusions.push({ x: this.x, y: this.y, vx: (rng()-0.5)*3, vy: (rng()-0.5)*3, life: 1.2, maxLife: 1.2 });
+      }
+      spawnParticles(this.x, this.y, '#7f8cff', 22);
+      showAbilityNotif(this.isAwakened ? 'PHANTOM STRIDE!' : 'SHADOW GLIDE!', '#7f8cff');
+    }
+    else if(G.storyMode && this.rivalKey === 'niou'){
+      // NIOU: IRON PUSH — physical shield plus a shove that stuns nearby rivals.
+      const radius = this.isAwakened ? 200 : 150;
+      for(const p of G.players){
+        if(p.team === this.team || p.isControlImmune()) continue;
+        if(dist(this, p) < radius){
+          const ang = angleTo(this, p);
+          const pushPower = this.isAwakened ? 20 : 15;
+          p.vx += Math.cos(ang) * pushPower;
+          p.vy += Math.sin(ang) * pushPower;
+          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 1.8 : 1.2);
+          spawnParticles(p.x, p.y, '#ff7a59', 8);
+        }
+      }
+      this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 3.5 : 2.5);
+      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
+      this.vx *= 0.8; this.vy *= 0.8;
+      spawnParticles(this.x, this.y, '#ff7a59', 28);
+      G.cameraShake = Math.max(G.cameraShake || 0, 5);
+      showAbilityNotif(this.isAwakened ? 'ABSOLUTE WALL!' : 'IRON PUSH!', '#ff7a59');
+    }
+    else if(G.storyMode && this.rivalKey === 'kitsunezato'){
+      // KITSUNEZATO: PHANTOM FEINT — sharp lateral feint, stuns pursuers and
+      // leaves afterimages while darting toward the goal.
+      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
+      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
+      const side = rng() < 0.5 ? 1 : -1;
+      const perpAng = goalAng + side * Math.PI / 2;
+      const forward = this.isAwakened ? 17 : 13;
+      const lateral = this.isAwakened ? 16 : 12;
+      this.vx += Math.cos(goalAng) * forward + Math.cos(perpAng) * lateral;
+      this.vy += Math.sin(goalAng) * forward + Math.sin(perpAng) * lateral;
+      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
+      for(let i = 0; i < (this.isAwakened ? 3 : 2); i++){
+        G.illusions.push({ x: this.x, y: this.y, vx: (rng()-0.5)*3, vy: (rng()-0.5)*3, life: 1.1, maxLife: 1.1 });
+      }
+      const stunRadius = this.isAwakened ? 130 : 95;
+      for(const p of G.players){
+        if(p.team === this.team || p.isControlImmune()) continue;
+        if(dist(this, p) < stunRadius){
+          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 1.3 : 0.8);
+          spawnParticles(p.x, p.y, '#ffb347', 6);
+        }
+      }
+      spawnParticles(this.x, this.y, '#ffb347', 24);
+      showAbilityNotif(this.isAwakened ? 'NINE TAILS!' : 'PHANTOM FEINT!', '#ffb347');
+    }
+    else if(G.storyMode && this.rivalKey === 'sendou'){
+      // SENDOU: STAR SHOT — a high-power, precise shot into the far corner.
+      if(this.hasBall){
+        this.doShoot(true);
+        G.cameraShake = Math.max(G.cameraShake || 0, 8);
+        for(let i = 0; i < 16; i++) spawnParticles(this.x, this.y, '#ffd166', 1);
+        showAbilityNotif(this.isAwakened ? 'SUPER STAR SHOT!' : 'STAR SHOT!', '#ffd166');
+      } else {
+        const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
+        const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
+        const burst = this.isAwakened ? 16 : 12;
+        this.vx += Math.cos(goalAng) * burst;
+        this.vy += Math.sin(goalAng) * burst;
+        this.dashTimer = Math.max(this.dashTimer, 0.7);
+        spawnParticles(this.x, this.y, '#ffd166', 16);
+        showAbilityNotif('STAR RUN!', '#ffd166');
+      }
+    }
+    else if(G.storyMode && this.rivalKey === 'hayate'){
+      // HAYATE: READ INTERCEPT — opens his read window to claim passes, loose
+      // balls and shots near him (resolved in Ball.update).
+      this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 2.6 : 2.0);
+      this.dashTimer = Math.max(this.dashTimer, 0.6);
+      spawnParticles(this.x, this.y, '#88d8b0', 24);
+      showAbilityNotif(this.isAwakened ? 'TOTAL READ!' : 'READ INTERCEPT!', '#88d8b0');
     }
     else if(this.rivalKey === 'donlorenzo'){
       this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
@@ -2243,6 +2397,21 @@ class Player {
         const targetAng = angleTo(this, {x: goalX, y: farPostY});
         angle = angle * 0.2 + targetAng * 0.8;
         power = 21; height = 2; curve = 0;
+      }
+      else if(G.storyMode && this.rivalKey === 'sendou'){
+        // SENDOU: Star Shot — aims for the far corner with high power and curve.
+        const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
+        let farPostY = this.y < goalY
+          ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 18)
+          : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 18);
+        if(gk && gk.y >= FIELD.y + FIELD.h/2) farPostY = FIELD.y + FIELD.h/2 - GOAL_W/2 + 18;
+        else if(gk) farPostY = FIELD.y + FIELD.h/2 + GOAL_W/2 - 18;
+        const targetAng = angleTo(this, {x: goalX, y: farPostY});
+        angle = angle * 0.15 + targetAng * 0.85;
+        power = this.isAwakened ? 30 : 25;
+        height = this.isAwakened ? 3 : 2;
+        curve = this.isAwakened ? 1.4 : 0.7;
+        for(let i = 0; i < 14; i++) spawnParticles(this.x, this.y, '#ffd166', 1);
       }
       else { power = 18; height = 2; curve = 0; }
     } else {

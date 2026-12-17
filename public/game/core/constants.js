@@ -22,7 +22,9 @@
     kiyora: { name:'KIYORA', passive:'Agile Steps', active:'Breakdance Spin', awakenName:'Breakdance Storm', passiveDesc:'Esquiva natural y aceleración superior.', activeDesc:'Con balón: giro breakdance que aturde a los rivales cercanos, pasa y da velocidad x1.3. Sin balón: rechaza el balón solo si un rival lo tiene y aturde 1.8s.', awakenDesc:'Aturdimiento aumentado y velocidad x1.4 por 2s.', color:'#00e5a0', num:'15', speed:4.7, ballControl:1.7, passPower:1.6, passAccuracy:1.6, shotPower:1.2, shotAccuracy:1.2, size:0.95, dribbleStyle:'speed', activeDuration:2.0, activeCooldown:9.0, awakenDuration:8.0, rarity:'SR' },
     aryu: { name:'ARYU', passive:'Aerial Reach', active:'Graceful Tackle', awakenName:'Perfect Steal', passiveDesc:'Alto y con gran dominio aéreo: intercepta balones y tiros cercanos.', activeDesc:'Intercepta balones cercanos con su largo alcance y sale con un mini dash.', awakenDesc:'Alcance aéreo mayor y mini dash más potente.', color:'#ff66aa', num:'05', speed:3.9, ballControl:1.3, passPower:1.5, passAccuracy:1.5, shotPower:1.5, shotAccuracy:1.5, size:1.25, dribbleStyle:'defensive', activeDuration:1.5, activeCooldown:5.0, awakenDuration:8.0, rarity:'SR' },
     tokimitsu: { name:'TOKIMITSU', passive:'Power Forward', active:'Shield Charge', awakenName:'Hero Shield', passiveDesc:'Embiste potente que abre huecos.', activeDesc:'Empuja y aturde a los rivales cercanos y gana un escudo contra tacleadas.', awakenDesc:'Embestida y escudo más largos.', color:'#44aa44', num:'17', speed:3.8, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:3.4, shotAccuracy:2.6, size:1.1, dribbleStyle:'aggressive', activeDuration:1.5, activeCooldown:3.5, awakenDuration:8.0, rarity:'SR' },
-    barou: { name:'BAROU', passive:'Center Shot King', active:'Charging King', awakenName:'Tyrant King', passiveDesc:'Dispara hacia el poste lejano del portero y remata con mucha potencia.', activeDesc:'Carga en zigzag de giros rectos con escudo: embiste y aturde a los rivales cercanos.', awakenDesc:'Zigzag más potente y escudo más largo.', color:'#ffd700', num:'04', speed:3.9, ballControl:1.4, passPower:1.6, passAccuracy:1.6, shotPower:3.6, shotAccuracy:3.2, size:1.1, dribbleStyle:'aggressive', activeDuration:2.2, activeCooldown:5.5, awakenDuration:10.0, rarity:'SR' }
+    barou: { name:'BAROU', passive:'Center Shot King', active:'Charging King', awakenName:'Tyrant King', passiveDesc:'Dispara hacia el poste lejano del portero y remata con mucha potencia.', activeDesc:'Carga en zigzag de giros rectos con escudo: embiste y aturde a los rivales cercanos.', awakenDesc:'Zigzag más potente y escudo más largo.', color:'#ffd700', num:'04', speed:3.9, ballControl:1.4, passPower:1.6, passAccuracy:1.6, shotPower:3.6, shotAccuracy:3.2, size:1.1, dribbleStyle:'aggressive', activeDuration:2.2, activeCooldown:5.5, awakenDuration:10.0, rarity:'SR' },
+    karasu: { name:'KARASU', passive:'Tactician', active:'Crow Defense', awakenName:'Absolute Crow', passiveDesc:'Lee el juego y ordena la presión del equipo.', activeDesc:'Se transforma en cuervo: acelera y roba el balón al contacto; ralentiza a los rivales cercanos.', awakenDesc:'Cuervo absoluto: mayor aceleración, robo y ralentización durante más tiempo.', color:'#b14aed', num:'03', speed:3.8, ballControl:1.4, passPower:2.4, passAccuracy:2.6, shotPower:2.0, shotAccuracy:2.2, size:1.0, dribbleStyle:'tactical', activeDuration:3.0, activeCooldown:7.0, awakenDuration:8.0, rarity:'SR' },
+    niko: { name:'NIKO', passive:'Time Lag', active:'Time Stop', awakenName:'Eternal Lag', passiveDesc:'Defensor que anticipa los movimientos rivales.', activeDesc:'Congela brevemente a los rivales cercanos y los ralentiza.', awakenDesc:'Detiene el tiempo más tiempo y frena a todos los rivales del área.', color:'#66ccff', num:'06', speed:3.7, ballControl:1.4, passPower:1.8, passAccuracy:1.8, shotPower:1.6, shotAccuracy:1.6, size:1.0, dribbleStyle:'tactical', activeDuration:2.0, activeCooldown:10.0, awakenDuration:8.0, rarity:'SR' }
   };
 
   const RIVALS = {
@@ -57,7 +59,14 @@
     adam: { name:'ADAM BLAKE', passive:'Titan Striker', active:'Power Break', awakenName:'World Breaker', color:'#ff7a00', num:'07', speed:4.4, ballControl:1.5, passPower:2.0, passAccuracy:2.0, shotPower:3.6, shotAccuracy:3.0, size:1.15, dribbleStyle:'aggressive', activeDuration:2.0, activeCooldown:6.0, awakenDuration:10.0 },
     luna: { name:'LEONARDO LUNA', passive:'Moonlit Precision', active:'Crescent Shot', awakenName:'Full Moon', color:'#ffd166', num:'10', speed:4.5, ballControl:1.9, passPower:2.8, passAccuracy:3.0, shotPower:2.8, shotAccuracy:3.0, size:1.0, dribbleStyle:'precise', activeDuration:2.0, activeCooldown:7.0, awakenDuration:10.0 },
     dada: { name:'DADA SILVA', passive:'Samba Rhythm', active:'Carnival Step', awakenName:'Rio Carnival', color:'#00e676', num:'11', speed:4.8, ballControl:2.0, passPower:2.2, passAccuracy:2.2, shotPower:3.0, shotAccuracy:2.8, size:1.0, dribbleStyle:'zigzag', activeDuration:2.5, activeCooldown:8.0, awakenDuration:10.0 },
-    pablo: { name:'PABLO CAVASOZ', passive:'El Cerebro', active:'Tactical Thread', awakenName:'Total Control', color:'#7c9cff', num:'08', speed:4.3, ballControl:1.8, passPower:3.0, passAccuracy:3.2, shotPower:2.6, shotAccuracy:2.8, size:1.0, dribbleStyle:'tactical', activeDuration:2.0, activeCooldown:7.0, awakenDuration:10.0 }
+    pablo: { name:'PABLO CAVASOZ', passive:'El Cerebro', active:'Tactical Thread', awakenName:'Total Control', color:'#7c9cff', num:'08', speed:4.3, ballControl:1.8, passPower:3.0, passAccuracy:3.2, shotPower:2.6, shotAccuracy:2.8, size:1.0, dribbleStyle:'tactical', activeDuration:2.0, activeCooldown:7.0, awakenDuration:10.0 },
+    // === U20 JAPÓN (CAPÍTULO FINAL) ===
+    neru: { name:'NERU', passive:'Acceleration Burst', active:'Blitz Step', awakenName:'Blitz Overdrive', color:'#00d4ff', num:'02', speed:4.6, ballControl:1.3, passPower:1.8, passAccuracy:1.8, shotPower:1.5, shotAccuracy:1.5, size:0.95, dribbleStyle:'speed', activeDuration:1.6, activeCooldown:6.0, awakenDuration:8.0 },
+    darai: { name:'DARAI', passive:'Stealth Stride', active:'Shadow Glide', awakenName:'Phantom Stride', color:'#7f8cff', num:'03', speed:4.2, ballControl:1.5, passPower:2.0, passAccuracy:2.1, shotPower:1.4, shotAccuracy:1.5, size:0.9, dribbleStyle:'ninja', activeDuration:2.0, activeCooldown:7.0, awakenDuration:8.0 },
+    niou: { name:'NIOU', passive:'Physical Wall', active:'Iron Push', awakenName:'Absolute Wall', color:'#ff7a59', num:'04', speed:3.6, ballControl:1.2, passPower:2.0, passAccuracy:2.0, shotPower:2.0, shotAccuracy:1.8, size:1.2, dribbleStyle:'defensive', activeDuration:2.0, activeCooldown:5.0, awakenDuration:8.0 },
+    kitsunezato: { name:'KITSUNEZATO', passive:'Fox Agility', active:'Phantom Feint', awakenName:'Nine Tails', color:'#ffb347', num:'07', speed:4.5, ballControl:1.7, passPower:2.0, passAccuracy:2.0, shotPower:2.0, shotAccuracy:2.1, size:0.95, dribbleStyle:'precise', activeDuration:1.8, activeCooldown:7.0, awakenDuration:8.0 },
+    sendou: { name:'SENDOU', passive:'Star Striker', active:'Star Shot', awakenName:'Super Star Shot', color:'#ffd166', num:'09', speed:4.2, ballControl:1.5, passPower:2.0, passAccuracy:2.2, shotPower:2.8, shotAccuracy:2.6, size:1.0, dribbleStyle:'calculated', activeDuration:1.5, activeCooldown:6.0, awakenDuration:8.0 },
+    hayate: { name:'HAYATE', passive:'Field Vision', active:'Read Intercept', awakenName:'Total Read', color:'#88d8b0', num:'05', speed:3.9, ballControl:1.4, passPower:2.2, passAccuracy:2.4, shotPower:1.6, shotAccuracy:1.8, size:1.0, dribbleStyle:'tactical', activeDuration:2.0, activeCooldown:6.0, awakenDuration:8.0 }
   };
 
   const RIVAL_GK_NAMES = ['IBARAKI','DARAI','NIKA','HAO','WAKABAYASHI'];
@@ -159,7 +168,7 @@
       blueInfo:'Isagi · Barou · Nagi · Chigiri + Gagamaru',
       redInfo:'Rin · Bachira · Aryu · Tokimitsu + Portero',
       forcedHero:'isagi',
-      duration:120,
+      duration:180,
       blueSlots:[
         {key:'isagi', role:'FWD', x:0.76, y:0.50},
         {key:'barou', role:'FWD', x:0.76, y:0.68},
@@ -199,6 +208,58 @@
         {key:'luna', role:'MID', x:0.50, y:0.50},
         {key:'dada', role:'MID', x:0.50, y:0.72},
         {key:'pablo', role:'DEF', x:0.30, y:0.50}
+      ]
+    },
+    second6: {
+      id:'second6', name:'BLUE LOCK VS U20',
+      story: { order:6, requires:'second5v5' },
+      // Final chapter for now: 8 of the 10 called-up players are chosen before
+      // kick off and can be changed again at half time. U20 swaps Haru Hayate
+      // for Shidou for the second half.
+      blueLabel:'BLUE LOCK', redLabel:'U20 JAPÓN',
+      lineupSelect: { size:8, hero:true },
+      blueSquad:['isagi','rin','nagi','chigiri','barou','yukimiya','bachira','hiori','karasu','niko'],
+      blueHeroes:['isagi','rin','nagi','chigiri','barou','yukimiya','bachira','hiori'],
+      defaultHero:'isagi',
+      redRivals:['aiku','sae','neru','darai','niou','hayate','kitsunezato','sendou'],
+      redRivalsSecondHalf:['aiku','sae','neru','darai','niou','shidou','kitsunezato','sendou'],
+      blueInfo:'Elige 8 de los 10 convocados y tu héroe. En el descanso podrás hacer cambios.',
+      redInfo:'Aiku · Sae · Neru · Darai · Niou · Hayate · Kitsunezato · Sendou + Portero · 2ª parte: Shidou por Hayate',
+      duration:300,
+      // Every called-up player owns a unique slot. The lineup keeps its chosen
+      // keys, but the formation always filters this pool in pool order so any
+      // combination of 8 players gets eight distinct positions.
+      blueSlotPool:[
+        {key:'isagi', role:'FWD', x:0.78, y:0.30},
+        {key:'rin', role:'FWD', x:0.84, y:0.50},
+        {key:'barou', role:'FWD', x:0.78, y:0.70},
+        {key:'hiori', role:'MID', x:0.58, y:0.30},
+        {key:'karasu', role:'MID', x:0.58, y:0.70},
+        {key:'nagi', role:'DEF', x:0.38, y:0.15},
+        {key:'chigiri', role:'DEF', x:0.42, y:0.32},
+        {key:'yukimiya', role:'DEF', x:0.36, y:0.50},
+        {key:'bachira', role:'DEF', x:0.42, y:0.68},
+        {key:'niko', role:'DEF', x:0.38, y:0.85}
+      ],
+      redSlots:[
+        {key:'aiku', role:'DEF', x:0.30, y:0.50},
+        {key:'sae', role:'MID', x:0.56, y:0.50},
+        {key:'neru', role:'DEF', x:0.40, y:0.18},
+        {key:'darai', role:'DEF', x:0.40, y:0.82},
+        {key:'niou', role:'DEF', x:0.28, y:0.28},
+        {key:'hayate', role:'DEF', x:0.28, y:0.72},
+        {key:'kitsunezato', role:'FWD', x:0.76, y:0.30},
+        {key:'sendou', role:'FWD', x:0.76, y:0.70}
+      ],
+      redSlotsSecondHalf:[
+        {key:'aiku', role:'DEF', x:0.30, y:0.50},
+        {key:'sae', role:'MID', x:0.56, y:0.50},
+        {key:'neru', role:'DEF', x:0.40, y:0.18},
+        {key:'darai', role:'DEF', x:0.40, y:0.82},
+        {key:'niou', role:'DEF', x:0.28, y:0.28},
+        {key:'shidou', role:'FWD', x:0.68, y:0.72},
+        {key:'kitsunezato', role:'FWD', x:0.76, y:0.30},
+        {key:'sendou', role:'FWD', x:0.76, y:0.70}
       ]
     }
   };
@@ -247,6 +308,13 @@
         size:'5 VS 5',
         requires:'second4v4',
         brief:'Capítulo especial: Rin, Bachira, Isagi, Aryu y Tokimitsu se enfrentan al Quinteto Mundial. Anota al menos 1 gol antes de que te anoten 5; estás destinado a perder el partido, pero ese gol basta para superar el capítulo.'
+      },
+      {
+        matchId:'second6',
+        order:6,
+        size:'8 VS 8',
+        requires:'second5v5',
+        brief:'Capítulo final: elige 8 de los 10 convocados de Blue Lock y tu héroe contra la selección U20 Japón. En el descanso podrás cambiar la alineación; U20 sustituye a Haru Hayate por Shidou.'
       }
     ]
   };
@@ -296,6 +364,7 @@
   const BLUE_ROLES = {
     isagi:'FWD', rin:'FWD', kaiser:'FWD', barou:'FWD',
     kurona:'MID', hiori:'MID', tokimitsu:'MID', aryu:'MID',
+    karasu:'MID', niko:'DEF',
     nagi:'DEF', bachira:'DEF', chigiri:'DEF', yukimiya:'DEF',
     ness:'DEF', kunigami:'DEF', kiyora:'DEF'
   };

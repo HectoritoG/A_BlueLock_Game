@@ -265,6 +265,35 @@
   .room-hint{font-size:10px;color:#678;text-align:center;line-height:1.5;letter-spacing:.5px;}
   .room-build{font-size:9px;color:#456;text-align:right;letter-spacing:1px;margin:-6px 2px 4px;}
 
+  /* === STORY LINEUP / HALF TIME MODAL === */
+  #lineupModal{position:fixed;inset:0;z-index:170;background:rgba(0,0,0,.9);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px;}
+  #lineupModal.show{display:flex;}
+  .lineup-modal{width:min(96vw,820px);max-height:92vh;overflow:auto;background:linear-gradient(160deg,rgba(8,28,42,.98),rgba(3,10,18,.99));border:2px solid rgba(0,217,255,.35);border-radius:12px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.7);}
+  .lineup-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+  .lineup-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:18px;letter-spacing:4px;color:var(--blue);text-shadow:0 0 18px rgba(0,217,255,.45);}
+  .lineup-subtitle{font-size:11px;color:#9ad1d4;letter-spacing:.5px;line-height:1.5;margin-top:4px;}
+  .lineup-count{font-family:'Orbitron',sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--gold);margin:12px 0 8px;text-align:center;}
+  .lineup-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:8px 0 14px;}
+  .lineup-player{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 6px;border:2px solid rgba(255,255,255,.16);border-radius:7px;background:rgba(0,0,0,.42);color:#cfe8ef;cursor:pointer;font-family:'Orbitron',sans-serif;text-transform:uppercase;transition:all .15s;}
+  .lineup-player:hover:not(:disabled){border-color:var(--blue);box-shadow:0 0 12px rgba(0,217,255,.3);}
+  .lineup-player.selected{border-color:var(--player-color,var(--blue));background:rgba(0,217,255,.12);box-shadow:0 0 14px rgba(0,217,255,.22);}
+  .lineup-player.hero{border-color:var(--gold);background:rgba(255,215,0,.12);box-shadow:0 0 16px rgba(255,215,0,.28);}
+  .lineup-player:disabled{opacity:.35;cursor:not-allowed;}
+  .lineup-player-role{font-size:8px;letter-spacing:1px;color:#7fa3b0;}
+  .lineup-player-name{font-size:12px;font-weight:900;letter-spacing:1.5px;color:#fff;}
+  .lineup-player-tag{font-size:7px;letter-spacing:1px;color:var(--player-color,var(--blue));}
+  .lineup-player.hero .lineup-player-tag{color:var(--gold);}
+  .lineup-hero-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0 10px;}
+  .lineup-label{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:#8aa;}
+  .lineup-error{min-height:18px;text-align:center;font-size:11px;letter-spacing:1px;color:#ff5a5a;margin-bottom:4px;}
+  .lineup-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;}
+  @media(max-width:700px){
+    .lineup-modal{padding:12px;border-width:1px;}
+    .lineup-title{font-size:15px;letter-spacing:3px;}
+    .lineup-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .lineup-actions .formation-action{flex:1 1 120px;font-size:9px;padding:9px 10px;letter-spacing:1px;}
+  }
+
   #pauseScreen{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.85);backdrop-filter:blur(8px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;}
   #pauseScreen.show{display:flex;animation:pauseFade .25s ease-out;}
   @keyframes pauseFade{0%{opacity:0;}100%{opacity:1;}}
@@ -617,6 +646,29 @@
   </div>
 </div>
 
+<div id="lineupModal">
+  <div class="lineup-modal">
+    <div class="lineup-header">
+      <div>
+        <div class="lineup-title" id="lineupTitle">ALINEACIÓN</div>
+        <div class="lineup-subtitle" id="lineupSubtitle"></div>
+      </div>
+      <button id="lineupCloseBtn" class="room-close" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="lineup-count" id="lineupCount"></div>
+    <div class="lineup-grid" id="lineupGrid"></div>
+    <div class="lineup-hero-row">
+      <label class="lineup-label" for="lineupHeroSelect">HÉROE CONTROLADO</label>
+      <select id="lineupHeroSelect" class="formation-select"></select>
+    </div>
+    <div id="lineupError" class="lineup-error"></div>
+    <div class="lineup-actions">
+      <button id="lineupCancelBtn" class="formation-action secondary">Cancelar</button>
+      <button id="lineupConfirmBtn" class="formation-action">Confirmar</button>
+    </div>
+  </div>
+</div>
+
 <div id="roomModal">
   <div class="room-modal">
     <div class="room-header">
@@ -627,7 +679,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261216a</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261217a</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -824,26 +876,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261216a"></script>
-<script src="./game/core/math.js?v=20261216a"></script>
-<script src="./game/core/rng.js?v=20261216a"></script>
-<script src="./game/core/match-state.js?v=20261216a"></script>
-<script src="./game/core/loop.js?v=20261216a"></script>
-<script src="./game/entities.js?v=20261216a"></script>
-<script src="./game/render/entities.js?v=20261216a"></script>
-<script src="./game/ai.js?v=20261216a"></script>
-<script src="./game/audio/sfx.js?v=20261216a"></script>
-<script src="./game/session/local-session.js?v=20261216a"></script>
-<script src="./game/ui/hud.js?v=20261216a"></script>
-<script src="./game/input/input.js?v=20261216a"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261216a"></script>
-<script src="./game/net/protocol.js?v=20261216a"></script>
-<script src="./game/net/mqtt.js?v=20261216a"></script>
-<script src="./game/net/transport.js?v=20261216a"></script>
-<script src="./game/net/room.js?v=20261216a"></script>
-<script src="./game/net/snapshot.js?v=20261216a"></script>
-<script src="./game/net/interpolation.js?v=20261216a"></script>
-<script src="./game/ui/lobby.js?v=20261216a"></script>
+<script src="./game/core/constants.js?v=20261217a"></script>
+<script src="./game/core/math.js?v=20261217a"></script>
+<script src="./game/core/rng.js?v=20261217a"></script>
+<script src="./game/core/match-state.js?v=20261217a"></script>
+<script src="./game/core/loop.js?v=20261217a"></script>
+<script src="./game/entities.js?v=20261217a"></script>
+<script src="./game/render/entities.js?v=20261217a"></script>
+<script src="./game/ai.js?v=20261217a"></script>
+<script src="./game/audio/sfx.js?v=20261217a"></script>
+<script src="./game/session/local-session.js?v=20261217a"></script>
+<script src="./game/ui/hud.js?v=20261217a"></script>
+<script src="./game/input/input.js?v=20261217a"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261217a"></script>
+<script src="./game/net/protocol.js?v=20261217a"></script>
+<script src="./game/net/mqtt.js?v=20261217a"></script>
+<script src="./game/net/transport.js?v=20261217a"></script>
+<script src="./game/net/room.js?v=20261217a"></script>
+<script src="./game/net/snapshot.js?v=20261217a"></script>
+<script src="./game/net/interpolation.js?v=20261217a"></script>
+<script src="./game/ui/lobby.js?v=20261217a"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -1617,6 +1669,47 @@ function getFormationFieldHeroes(matchId, heroKey){
   const match = MATCHES[matchId] || MATCHES.japan;
   return match.blueHeroes.filter(h => h !== heroKey).concat([heroKey]);
 }
+// Story chapter 6 lets the user pick 8 of the 10 called-up players. The
+// selected keys are kept in squad order and the formation always filters the
+// chapter's slot pool in pool order so every player gets a distinct position.
+function orderLineupKeys(match, keys){
+  if(!match || !Array.isArray(match.blueSquad) || !Array.isArray(keys)) return [];
+  const wanted = new Set(keys);
+  return match.blueSquad.filter(k => wanted.has(k));
+}
+function normalizeStoryLineup(match, keys){
+  if(!match || !match.lineupSelect || !Array.isArray(match.blueSquad)) return null;
+  const size = match.lineupSelect.size || 8;
+  const squad = match.blueSquad;
+  const unique = [];
+  if(Array.isArray(keys)){
+    for(const key of keys){ if(squad.includes(key) && !unique.includes(key)) unique.push(key); }
+  }
+  const fallback = (match.blueHeroes || []).filter(k => squad.includes(k));
+  const source = unique.length === size ? unique : (fallback.length === size ? fallback : squad.slice(0, size));
+  return orderLineupKeys(match, source);
+}
+function getStoryBlueLineup(match){
+  if(!match || !match.lineupSelect) return null;
+  return normalizeStoryLineup(match, G.storyLineup) || normalizeStoryLineup(match, match.blueHeroes);
+}
+function getStoryBlueSlots(match, lineup){
+  if(!match) return [];
+  const selected = lineup || getStoryBlueLineup(match) || match.blueHeroes || [];
+  const wanted = new Set(selected);
+  const pool = match.blueSlotPool || match.blueSlots || [];
+  return pool.filter(slot => wanted.has(slot.key));
+}
+function getActiveRedRoster(match){
+  if(!match) return [];
+  if(G.storyMode && G.storyHalf === 'second' && Array.isArray(match.redRivalsSecondHalf)) return match.redRivalsSecondHalf;
+  return match.redRivals || [];
+}
+function getActiveRedSlots(match){
+  if(!match) return null;
+  if(G.storyMode && G.storyHalf === 'second' && Array.isArray(match.redSlotsSecondHalf)) return match.redSlotsSecondHalf;
+  return match.redSlots || null;
+}
 function getBlueFormation(heroKeys){
   const counts = { FWD:0, MID:0, DEF:0 };
   return heroKeys.map(hk => {
@@ -1672,6 +1765,25 @@ function clearFormationPositions(matchId, heroKey){
 function getFormationWithGK(matchId, heroKey){
   const match = MATCHES[matchId] || MATCHES.japan;
   const saved = loadFormationPositions(matchId, heroKey);
+  if(match.blueSlotPool){
+    // Dynamic story lineup: keep the slot pool order and filter the chosen
+    // players so any 8-of-10 combination owns 8 distinct positions.
+    const slots = [{
+      key:'gagamaru',
+      role:'GK',
+      x: FIELD.x + FORMATION_DEFAULT_SLOTS.GK[0].x * (FIELD.w / 2),
+      y: FIELD.y + FORMATION_DEFAULT_SLOTS.GK[0].y * FIELD.h
+    }];
+    for(const slot of getStoryBlueSlots(match)){
+      let x = slot.x, y = slot.y;
+      if(saved && saved[slot.key]){
+        const abs = formationPosToAbsolute(saved[slot.key]);
+        x = abs.x; y = abs.y;
+      }
+      slots.push({ key:slot.key, role:slot.role, x: FIELD.x + x * (FIELD.w / 2), y: FIELD.y + y * FIELD.h });
+    }
+    return slots;
+  }
   if(match.blueSlots){
     // Story matches define the exact formation for their small team.
     const slots = [{
@@ -2072,6 +2184,7 @@ function updateCombos(dt){
 // === PAUSE SYSTEM ===
 function togglePause(){
   if(!G.gameRunning) return;
+  if(G.halftimeModalOpen) return;
   if(G.netMode === 'guest'){
     if(netHostLeft){ showAbilityNotif('EL ANFITRIÓN SE DESCONECTÓ', '#ff2e63'); return; }
     if(netRoom) netRoom.sendInput(readGuestInput(), ['pause']);
@@ -2325,6 +2438,29 @@ function updateAI(player, dt){
     if(dToGoal < 1200 && Math.random() < 0.9 * DIFFICULTY[getEffectiveDifficulty()].rivalAbility){
       player.useAbility();
       player.aiTimer = 1.5;
+    }
+  }
+
+  // === STORY CHAPTER 6: BLUE LOCK HEROES OFF THE BALL ===
+  // Karasu and Niko are called up for the U20 match. Their AI only uses the
+  // story kits, so normal matches keep their original behavior.
+  if(G.storyMode && player.team === 'blue' && !player.hasBall && player.activeCd <= 0 && player.aiTimer <= 0 && player.stunTimer <= 0 && player.freezeTimer <= 0){
+    const owner = G.ball.owner;
+    if(player.heroKey === 'karasu'){
+      const carrierNear = owner && owner.team !== player.team && dist(player, owner) < 300;
+      const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass') && dist(player, G.ball) < 240;
+      if((carrierNear || looseNear) && Math.random() < 0.45){
+        player.useAbility();
+        player.aiTimer = 0.9;
+      }
+    }
+    if(player.heroKey === 'niko'){
+      const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 230);
+      const carrierNear = owner && owner.team !== player.team && dist(player, owner) < 230;
+      if((opps.length >= 2 || (carrierNear && opps.length >= 1)) && Math.random() < 0.4){
+        player.useAbility();
+        player.aiTimer = 1.0;
+      }
     }
   }
 
@@ -2667,6 +2803,29 @@ function handleBallOwner(player, dt, goalX){
     }
   }
 
+  // === STORY CHAPTER 6: U20 JAPÓN ON-BALL ABILITIES ===
+  if(G.storyMode && player.team === 'red' && player.hasBall && player.activeCd <= 0 && player.aiTimer <= 0){
+    const u20Mult = DIFFICULTY[getEffectiveDifficulty()].rivalAbility;
+    if(player.rivalKey === 'neru' && dToGoal > 140){
+      if(Math.random() < 0.30 * u20Mult){ player.useAbility(); player.aiTimer = 0.9; return; }
+    }
+    if(player.rivalKey === 'darai'){
+      const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 220);
+      if((opps.length >= 1 || dToGoal < 700) && Math.random() < 0.25 * u20Mult){ player.useAbility(); player.aiTimer = 0.9; return; }
+    }
+    if(player.rivalKey === 'niou'){
+      const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 170);
+      if(opps.length >= 1 && Math.random() < 0.30 * u20Mult){ player.useAbility(); player.aiTimer = 1.0; return; }
+    }
+    if(player.rivalKey === 'kitsunezato'){
+      const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 190);
+      if((opps.length >= 1 || dToGoal < 600) && Math.random() < 0.28 * u20Mult){ player.useAbility(); player.aiTimer = 0.9; return; }
+    }
+    if(player.rivalKey === 'sendou' && dToGoal < 520){
+      if(Math.random() < 0.40 * u20Mult){ player.useAbility(); player.aiTimer = 1.0; return; }
+    }
+  }
+
   if(dToGoal < abilityRange && player.aiTimer <= 0){
     let chance = 0;
     if(dToGoal < shootRange){
@@ -2741,6 +2900,9 @@ function handleBallOwner(player, dt, goalX){
       if(player.rivalKey === 'nanase' && dToGoal > 150){ if(Math.random() < 0.45 * abMult){ player.useAbility(); player.aiTimer = 0.5; return; } }
       if(player.charKey === 'tokimitsu' && dToGoal < 600){ if(Math.random() < 0.35 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
       if(player.rivalKey === 'zantetsu' && dToGoal > 100){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 80); if(opps.length >= 1 && Math.random() < 0.18 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      // Chapter 6 called-up Blue Lock heroes when controlled by the AI.
+      if(G.storyMode && player.heroKey === 'karasu'){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 160); if(opps.length >= 1 && Math.random() < 0.25 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
+      if(G.storyMode && player.heroKey === 'niko'){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 180); if(opps.length >= 1 && Math.random() < 0.22 * abMult){ player.useAbility(); player.aiTimer = 1.0; return; } }
     }
     if(Math.random() < chance){ player.doShoot(); player.aiTimer = 1.0; return; } 
   }
@@ -2896,7 +3058,8 @@ function handleDefend(player, dt, ownGoalX, ctx){
   let markDist = 160; let pressSpeed = TACTICS.pressSpeed;
   const profile = BLAI.profileOf(player);
   // KARASU, REO & AIKU: Enhanced defensive behavior — larger range, faster press
-  const isDefensiveHero = player.rivalKey === 'karasu' || player.rivalKey === 'reo' || player.rivalKey === 'aiku';
+  const isDefensiveHero = player.rivalKey === 'karasu' || player.rivalKey === 'reo' || player.rivalKey === 'aiku' ||
+    (G.storyMode && player.heroKey === 'karasu');
   if(isDefensiveHero){ markDist = 350; pressSpeed = 1.3; }
   if(profile === 'centralDefender'){
     // Aiku and Karasu defend the middle: they only leave their zone to press
@@ -3147,6 +3310,65 @@ function checkDefensiveAbilities(){
       if(G.ball.state === 'free' && dist(p, G.ball) < 150 && Math.random() < 0.10 * abMult){
         p.useAbility();
         p.aiTimer = 1.0;
+      }
+    }
+
+    // === STORY CHAPTER 6: U20 JAPÓN DEFENSIVE ABILITIES ===
+    if(G.storyMode){
+      if(p.rivalKey === 'niou'){
+        const owner = G.ball.owner;
+        if(owner && owner.team !== p.team && dist(p, owner) < 200 && Math.random() < 0.30 * abMult){
+          p.useAbility();
+          p.aiTimer = 1.2;
+        } else if((G.ball.state === 'free' || G.ball.state === 'pass') && dist(p, G.ball) < 190 && Math.random() < 0.18 * abMult){
+          p.useAbility();
+          p.aiTimer = 1.0;
+        }
+      }
+      if(p.rivalKey === 'hayate'){
+        const owner = G.ball.owner;
+        const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass' || G.ball.state === 'shot') &&
+          G.ball.z < 60 && dist(p, G.ball) < 300;
+        const carrierNear = owner && owner.team !== p.team && dist(p, owner) < 240;
+        if((looseNear || carrierNear) && Math.random() < 0.35 * abMult){
+          p.facingAngle = angleTo(p, G.ball);
+          p.useAbility();
+          p.aiTimer = 1.2;
+        }
+      }
+      if(p.rivalKey === 'neru'){
+        const owner = G.ball.owner;
+        const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass') && dist(p, G.ball) < 220;
+        const carrierNear = owner && owner.team !== p.team && dist(p, owner) < 220;
+        if((looseNear || carrierNear) && Math.random() < 0.28 * abMult){
+          p.useAbility();
+          p.aiTimer = 1.0;
+        }
+      }
+      if(p.rivalKey === 'darai'){
+        const owner = G.ball.owner;
+        const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass') && dist(p, G.ball) < 220;
+        const carrierNear = owner && owner.team !== p.team && dist(p, owner) < 200;
+        if((looseNear || carrierNear) && Math.random() < 0.24 * abMult){
+          p.useAbility();
+          p.aiTimer = 1.0;
+        }
+      }
+      if(p.rivalKey === 'kitsunezato'){
+        const owner = G.ball.owner;
+        const carrierNear = owner && owner.team !== p.team && dist(p, owner) < 170;
+        if(carrierNear && Math.random() < 0.22 * abMult){
+          p.useAbility();
+          p.aiTimer = 1.0;
+        }
+      }
+      if(p.rivalKey === 'sendou'){
+        const owner = G.ball.owner;
+        const carrierNear = owner && owner.team !== p.team && dist(p, owner) < 150;
+        if(carrierNear && Math.random() < 0.18 * abMult){
+          p.useAbility();
+          p.aiTimer = 1.0;
+        }
       }
     }
   }
@@ -4015,7 +4237,7 @@ function resetPlayerState(p){
   p.kaiserRouteTimer = 0; p.kaiserRouteShotTimer = 0; p.kaiserRoutePhase = 0;
   p.isagiAutoTimer = 0; p.isagiAutoPending = false;
   p.aiState = 'idle'; p.aiTimer = 0; p.aiTarget = null; p.tacticalLane = null;
-  p.gkRushTimer = 0; p.crowDefenseTimer = 0; p.speedBuff = 1;
+  p.gkRushTimer = 0; p.crowDefenseTimer = 0; p.burstTimer = 0; p.speedBuff = 1;
   p.bachiraCombo = false; p.bachiraComboPhase = 0; p.bachiraComboTimer = 0; p.bachiraBallImmune = 0;
   p.yukimiyaBobaQueue = 0; p.yukimiyaBobaTimer = 0; p.yukimiyaBobaSide = 1;
   p.yukimiyaControlImmune = 0;
@@ -4086,7 +4308,8 @@ function resetTactics(){
 
 function getRivalSlots(matchId){
   const match = MATCHES[matchId] || MATCHES.japan;
-  if(match.redSlots){
+  const redSlotDefs = getActiveRedSlots(match);
+  if(redSlotDefs){
     // Story matches use their fixed redSlots (x is a fraction of the red
     // own half, so it is mirrored to get the absolute field position).
     const slots = [{
@@ -4095,7 +4318,7 @@ function getRivalSlots(matchId){
       x: FIELD.x + FIELD.w - 60,
       y: FIELD.y + FIELD.h/2
     }];
-    for(const slot of match.redSlots){
+    for(const slot of redSlotDefs){
       const absX = FIELD.x + FIELD.w - slot.x * (FIELD.w / 2);
       slots.push({ key:slot.key, role:RIVAL_ROLE_OVERRIDES[slot.key] || slot.role, x: absX, y: FIELD.y + slot.y * FIELD.h });
     }
@@ -4145,7 +4368,7 @@ function createPlayers(){
   rivalGK.gkName = gkName;
   G.players.push(rivalGK);
   const redSlots = getRivalSlots(G.selectedMatch);
-  const redOrder = match.redRivals;
+  const redOrder = getActiveRedRoster(match);
   redOrder.forEach((rk, i) => {
     const pos = redSlots[i + 1]; // index 0 is the rival GK
     const p = new Player(pos.x, pos.y, 'red', 'hero', rk, pos.role);
@@ -4290,7 +4513,19 @@ function simulate(dt){
     sendGuestInput(dt);
     return;
   }
-  if(!G.goalCelebrating){ G.timeLeft -= dt; if(G.timeLeft <= 0){ G.timeLeft = 0; endGame(); } updateTimerUI(); }
+  if(!G.goalCelebrating){
+    G.timeLeft -= dt;
+    if(G.timeLeft <= 0){ G.timeLeft = 0; endGame(); }
+    const storyMatch = MATCHES[G.selectedMatch] || null;
+    if(G.gameRunning && G.storyMode && storyMatch && storyMatch.redRivalsSecondHalf &&
+       !G.storyHalftimeDone && G.timeLeft <= G.matchDuration / 2){
+      G.timeLeft = G.matchDuration / 2;
+      triggerStoryHalftime();
+      updateTimerUI();
+      return;
+    }
+    updateTimerUI();
+  }
   updateHumanPlayer(dt);
   if(G.netMode === 'host') updateRemotePlayer(dt);
   // The tactical context (team shape, ball path prediction, roles) is
@@ -4461,8 +4696,21 @@ function startGame(heroKey, options){
   SFX.init(); SFX.resume();
   G.storyMode = !!match.story;
   G.pendingMatchEnd = false;
+  let storyLineup = null;
+  let selectedHero = heroKey;
+  if(match.story && match.lineupSelect){
+    storyLineup = normalizeStoryLineup(match, startOptions.storyLineup) || normalizeStoryLineup(match, match.blueHeroes);
+    if(storyLineup && !storyLineup.includes(selectedHero)){
+      selectedHero = storyLineup.includes(match.defaultHero) ? match.defaultHero : storyLineup[0];
+    }
+  }
+  G.storyLineup = storyLineup;
+  G.storyHalf = 'first';
+  G.storyHalftimeDone = false;
+  G.halftimeModalOpen = false;
+  closeLineupModal();
   session.start({
-    selectedHero: heroKey,
+    selectedHero: selectedHero,
     selectedMatch: match ? match.id : undefined,
     matchDuration: (startOptions.matchDuration != null) ? startOptions.matchDuration : G.matchDuration
   });
@@ -4495,6 +4743,11 @@ function startGuestMatch(payload){
   const settings = data.settings || {};
   const roster = data.roster || [];
   G.storyMode = false;
+  G.storyLineup = null;
+  G.storyHalf = 'first';
+  G.storyHalftimeDone = false;
+  G.halftimeModalOpen = false;
+  closeLineupModal();
   netRoom = data.room || netRoom;
   netRole = 'guest';
   netMatchReady = true;
@@ -4736,6 +4989,227 @@ function isStoryChapterUnlocked(chapter){
   if(!chapter.requires) return true;
   return getStoryProgress().includes(chapter.requires);
 }
+function formatStoryDuration(seconds){
+  const total = Math.max(0, Math.round(seconds || 0));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return mins + ':' + String(secs).padStart(2, '0');
+}
+
+// === STORY LINEUP / HALF TIME ===
+const lineupEditor = {
+  open:false,
+  mode:'prematch',
+  matchId:'second6',
+  selected:[],
+  heroKey:''
+};
+function lineupRoleLabel(key){
+  const role = BLUE_ROLES[key] || 'DEF';
+  return role === 'FWD' ? 'DEL' : role === 'MID' ? 'MED' : 'DEF';
+}
+function setLineupError(text){
+  const el = document.getElementById('lineupError');
+  if(el) el.textContent = text || '';
+}
+function openLineupModal(matchId, options){
+  const opts = options || {};
+  const match = MATCHES[matchId];
+  if(!match || !match.lineupSelect || !Array.isArray(match.blueSquad)) return false;
+  const size = match.lineupSelect.size || 8;
+  const mode = opts.mode === 'halftime' ? 'halftime' : 'prematch';
+  const requested = Array.isArray(opts.lineup) ? opts.lineup : (getStoryBlueLineup(match) || []);
+  let selected = orderLineupKeys(match, requested);
+  if(selected.length !== size){
+    selected = orderLineupKeys(match, (match.blueHeroes || []).slice(0, size));
+  }
+  const preferredHero = opts.heroKey || G.selectedHero || match.defaultHero || selected[0];
+  lineupEditor.open = true;
+  lineupEditor.mode = mode;
+  lineupEditor.matchId = match.id;
+  lineupEditor.selected = selected;
+  lineupEditor.heroKey = selected.includes(preferredHero)
+    ? preferredHero
+    : (selected.includes(match.defaultHero) ? match.defaultHero : (selected[0] || ''));
+  const modal = document.getElementById('lineupModal');
+  if(modal) modal.classList.add('show');
+  setLineupError('');
+  renderLineupModal();
+  return true;
+}
+function renderLineupModal(){
+  const match = MATCHES[lineupEditor.matchId];
+  if(!match || !match.lineupSelect) return;
+  const size = match.lineupSelect.size || 8;
+  const squad = match.blueSquad || [];
+  const selected = new Set(lineupEditor.selected);
+  const isHalftime = lineupEditor.mode === 'halftime';
+  const title = document.getElementById('lineupTitle');
+  const subtitle = document.getElementById('lineupSubtitle');
+  const count = document.getElementById('lineupCount');
+  const grid = document.getElementById('lineupGrid');
+  const heroSelect = document.getElementById('lineupHeroSelect');
+  const cancelBtn = document.getElementById('lineupCancelBtn');
+  const closeBtn = document.getElementById('lineupCloseBtn');
+  if(title) title.textContent = isHalftime ? 'CAMBIOS · DESCANSO' : 'ALINEACIÓN BLUE LOCK';
+  if(subtitle){
+    subtitle.textContent = isHalftime
+      ? 'Segunda parte: U20 sustituye a Haru Hayate por Shidou. Ajusta tu alineación y tu héroe.'
+      : 'Elige 8 de los 10 convocados de Blue Lock y el héroe que controlarás contra U20 Japón.';
+  }
+  if(count) count.textContent = 'SELECCIONADOS ' + selected.size + '/' + size;
+  if(cancelBtn) cancelBtn.style.display = isHalftime ? 'none' : '';
+  if(closeBtn) closeBtn.style.display = isHalftime ? 'none' : '';
+  if(grid){
+    grid.innerHTML = '';
+    for(const key of squad){
+      const cfg = HEROES[key];
+      if(!cfg) continue;
+      const isSelected = selected.has(key);
+      const isHero = isSelected && lineupEditor.heroKey === key;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lineup-player' + (isSelected ? ' selected' : '') + (isHero ? ' hero' : '');
+      btn.dataset.key = key;
+      btn.style.setProperty('--player-color', cfg.color || '#00d9ff');
+      btn.disabled = !isSelected && selected.size >= size;
+      btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      btn.innerHTML = '<span class="lineup-player-role">' + lineupRoleLabel(key) + '</span>' +
+        '<span class="lineup-player-name">' + cfg.name + '</span>' +
+        '<span class="lineup-player-tag">' + (isHero ? 'HÉROE' : (isSelected ? 'TITULAR' : 'SUPLENTE')) + '</span>';
+      btn.addEventListener('click', () => toggleLineupPlayer(key));
+      grid.appendChild(btn);
+    }
+  }
+  if(heroSelect){
+    heroSelect.innerHTML = '';
+    const selectedOrder = orderLineupKeys(match, lineupEditor.selected);
+    for(const key of selectedOrder){
+      const cfg = HEROES[key];
+      if(!cfg) continue;
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = cfg.name;
+      heroSelect.appendChild(opt);
+    }
+    heroSelect.disabled = selectedOrder.length === 0;
+    if(lineupEditor.heroKey && selectedOrder.includes(lineupEditor.heroKey)) heroSelect.value = lineupEditor.heroKey;
+    heroSelect.onchange = () => {
+      const key = heroSelect.value;
+      if(!lineupEditor.selected.includes(key)) return;
+      lineupEditor.heroKey = key;
+      setLineupError('');
+      renderLineupModal();
+    };
+  }
+}
+function toggleLineupPlayer(key){
+  const match = MATCHES[lineupEditor.matchId];
+  if(!match || !match.lineupSelect || !Array.isArray(match.blueSquad) || !match.blueSquad.includes(key)) return;
+  const size = match.lineupSelect.size || 8;
+  const idx = lineupEditor.selected.indexOf(key);
+  if(idx >= 0){
+    lineupEditor.selected.splice(idx, 1);
+  } else {
+    if(lineupEditor.selected.length >= size){
+      setLineupError('Ya tienes ' + size + ' jugadores. Quita a uno antes de añadir otro.');
+      return;
+    }
+    lineupEditor.selected.push(key);
+  }
+  lineupEditor.selected = orderLineupKeys(match, lineupEditor.selected);
+  if(!lineupEditor.selected.includes(lineupEditor.heroKey)){
+    lineupEditor.heroKey = lineupEditor.selected.includes(match.defaultHero)
+      ? match.defaultHero
+      : (lineupEditor.selected[0] || '');
+  }
+  setLineupError('');
+  renderLineupModal();
+}
+function confirmLineupModal(){
+  const match = MATCHES[lineupEditor.matchId];
+  if(!match || !match.lineupSelect) return;
+  const size = match.lineupSelect.size || 8;
+  if(lineupEditor.selected.length !== size){
+    setLineupError('Debes seleccionar exactamente ' + size + ' jugadores (' + lineupEditor.selected.length + '/' + size + ').');
+    return;
+  }
+  if(!lineupEditor.heroKey || !lineupEditor.selected.includes(lineupEditor.heroKey)){
+    setLineupError('Elige un héroe entre los ' + size + ' titulares.');
+    return;
+  }
+  const ordered = orderLineupKeys(match, lineupEditor.selected);
+  const heroKey = lineupEditor.heroKey;
+  const mode = lineupEditor.mode;
+  if(mode === 'halftime'){
+    closeLineupModal();
+    applyStoryHalftime(ordered, heroKey);
+    return;
+  }
+  closeStoryScreen();
+  SFX.init(); SFX.resume(); SFX.ui();
+  G.selectedMatch = match.id;
+  if(match.duration) G.matchDuration = match.duration;
+  closeLineupModal();
+  startGame(heroKey, { matchId: match.id, matchDuration: match.duration || G.matchDuration, storyLineup: ordered });
+}
+function closeLineupModal(){
+  lineupEditor.open = false;
+  const modal = document.getElementById('lineupModal');
+  if(modal) modal.classList.remove('show');
+  setLineupError('');
+}
+function cancelLineupModal(){
+  if(lineupEditor.mode === 'halftime') return;
+  closeLineupModal();
+  SFX.ui();
+}
+function setupLineupModal(){
+  const confirmBtn = document.getElementById('lineupConfirmBtn');
+  const cancelBtn = document.getElementById('lineupCancelBtn');
+  const closeBtn = document.getElementById('lineupCloseBtn');
+  if(confirmBtn) confirmBtn.addEventListener('click', confirmLineupModal);
+  if(cancelBtn) cancelBtn.addEventListener('click', cancelLineupModal);
+  if(closeBtn) closeBtn.addEventListener('click', cancelLineupModal);
+}
+function triggerStoryHalftime(){
+  if(!G.storyMode || G.storyHalftimeDone || G.halftimeModalOpen) return;
+  const match = MATCHES[G.selectedMatch];
+  if(!match || !match.redRivalsSecondHalf) return;
+  G.storyHalftimeDone = true;
+  G.paused = true;
+  G.halftimeModalOpen = true;
+  const active = getActivePlayer();
+  if(active) active.cancelShotCharge();
+  SFX.whistle(false);
+  openLineupModal(match.id, {
+    mode: 'halftime',
+    lineup: getStoryBlueLineup(match) || match.blueHeroes,
+    heroKey: G.selectedHero
+  });
+}
+function applyStoryHalftime(lineupKeys, heroKey){
+  const match = MATCHES[G.selectedMatch];
+  if(!G.storyMode || !match || !match.lineupSelect) return false;
+  const lineup = normalizeStoryLineup(match, lineupKeys) || normalizeStoryLineup(match, match.blueHeroes);
+  if(!lineup || !lineup.length) return false;
+  let nextHero = heroKey;
+  if(!lineup.includes(nextHero)){
+    nextHero = lineup.includes(match.defaultHero) ? match.defaultHero : lineup[0];
+  }
+  G.storyLineup = lineup;
+  G.selectedHero = nextHero;
+  G.storyHalf = 'second';
+  G.halftimeModalOpen = false;
+  closeLineupModal();
+  G.paused = false;
+  createPlayers();
+  resetPositions();
+  updateScoreUI(); updateTimerUI(); updateHeroPanel(getActivePlayer()); updateCooldownUI(); updateShotChargeUI();
+  showAbilityNotif('SEGUNDO TIEMPO · SHIDOU AL CAMPO', '#00d9ff');
+  resetFrameClock();
+  return true;
+}
 function renderStoryChapters(){
   const container = document.getElementById('storyChapters');
   if(!container) return;
@@ -4760,7 +5234,7 @@ function renderStoryChapters(){
       '</div>' +
       '<div class="story-card-teams">' + match.blueLabel + ' <span class="story-vs">VS</span> ' + match.redLabel + '</div>' +
       '<div class="story-card-brief">' + ch.brief + '</div>' +
-      '<div class="story-card-foot"><span class="story-card-meta">' + match.duration + ' s · ' + (match.objective ? ('Anota ' + (match.objective.goals || 1) + ' gol' + ((match.objective.goals || 1) === 1 ? '' : 'es') + ' antes de que te anoten ' + (match.objective.rivalLimit || 5)) : (locked ? 'Derrota para desbloquear el siguiente' : (done ? 'Rejugar el capítulo' : 'Gana el capítulo para desbloquear el siguiente'))) + '</span>' +
+      '<div class="story-card-foot"><span class="story-card-meta">' + formatStoryDuration(match.duration) + ' · ' + (match.objective ? ('Anota ' + (match.objective.goals || 1) + ' gol' + ((match.objective.goals || 1) === 1 ? '' : 'es') + ' antes de que te anoten ' + (match.objective.rivalLimit || 5)) : (locked ? 'Derrota para desbloquear el siguiente' : (done ? 'Rejugar el capítulo' : 'Gana el capítulo para desbloquear el siguiente'))) + '</span>' +
       '<span class="story-card-action">' + (locked ? '🔒' : (done ? 'REJUGAR' : 'JUGAR ▶')) + '</span>' +
       '</div>';
     card.addEventListener('click', () => { if(!locked) startStoryChapter(ch.matchId); });
@@ -4792,6 +5266,17 @@ function startStoryChapter(matchId){
   const chapters = (STORY && STORY.chapters) || [];
   const index = chapters.findIndex(c => c.matchId === matchId);
   if(index < 0 || !isStoryChapterUnlocked(chapters[index])) return;
+  if(match.lineupSelect){
+    SFX.init(); SFX.resume(); SFX.ui();
+    G.selectedMatch = match.id;
+    if(match.duration) G.matchDuration = match.duration;
+    openLineupModal(match.id, {
+      mode: 'prematch',
+      lineup: match.blueHeroes,
+      heroKey: match.defaultHero || match.blueHeroes[0]
+    });
+    return;
+  }
   closeStoryScreen();
   SFX.init(); SFX.resume(); SFX.ui();
   G.selectedMatch = match.id;
@@ -4895,6 +5380,7 @@ function initCardImages(){
 if(typeof CHAR_IMAGES !== 'undefined') initCardImages();
 
 setupFormationEditor();
+setupLineupModal();
 resizeCanvas();
 // === ENTITY CLASSES (simulation layer) ===
 const { Ball, Player } = window.BLEntities.createEntityClasses({
