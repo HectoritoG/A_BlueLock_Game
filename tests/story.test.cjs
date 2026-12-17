@@ -243,10 +243,27 @@ test('normal mode roster keeps the original Tokimitsu ability labels', () => {
   assert.equal(constants.RIVALS.tokimitsu.normalAwakenName, 'Hero Shot');
 });
 
+test('cancelling the chapter 6 lineup modal cannot leak story state into normal matches', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
+  // The menu cards must launch the match they render instead of trusting G.selectedMatch.
+  assert.match(html, /startGame\(hk, \{ matchId: matchId \}\)/);
+  // Opening the lineup modal must not mutate the selected match/duration before confirm.
+  const storyStart = html.slice(html.indexOf('function startStoryChapter(matchId){'));
+  const branch = storyStart.slice(storyStart.indexOf('if(match.lineupSelect){'), storyStart.indexOf('openLineupModal(match.id,'));
+  assert.ok(branch.length > 0, 'chapter 6 lineup branch must exist');
+  assert.doesNotMatch(branch, /G\.selectedMatch\s*=/, 'opening the lineup modal must not change G.selectedMatch');
+  assert.doesNotMatch(branch, /G\.matchDuration\s*=/, 'opening the lineup modal must not change G.matchDuration');
+  // Confirming still selects the story match right before kick off.
+  const confirm = html.slice(html.indexOf('function confirmLineupModal(){'), html.indexOf('function closeLineupModal(){'));
+  assert.match(confirm, /G\.selectedMatch = match\.id;/);
+  assert.match(confirm, /if\(match\.duration\) G\.matchDuration = match\.duration;/);
+  assert.match(confirm, /startGame\(heroKey, \{ matchId: match\.id,/);
+});
+
 test('bluelock.html script cache-busting version is consistent', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
   const versions = [...html.matchAll(/<script src="\.\/game\/[^"]+\?v=([^"]+)"><\/script>/g)].map(m => m[1]);
   assert.ok(versions.length > 10, 'expected the game scripts to be versioned');
-  assert.deepEqual([...new Set(versions)], ['20261217a']);
-  assert.match(html, /<span id="roomBuildLabel">20261217a<\/span>/);
+  assert.deepEqual([...new Set(versions)], ['20261217b']);
+  assert.match(html, /<span id="roomBuildLabel">20261217b<\/span>/);
 });
