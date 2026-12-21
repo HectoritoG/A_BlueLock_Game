@@ -76,6 +76,8 @@ class Ball {
     this.x = FIELD.x + FIELD.w/2; this.y = FIELD.y + FIELD.h/2; this.z = 0;
     this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0;
     this.state = 'free'; this.owner = null; this.passTarget = null; this.perfectHoming = false; this.uninterceptablePass = false;
+    // Naruhaya's phantom pass is only uninterceptable during its first second.
+    this.naruhayaPassTimer = 0;
     this.lastShooter = null; this.shotPower = 0; this.rotation = 0;
     this.lastPasser = null; this.lastPassTime = 0;
     // Last player that touched the ball. The AI uses it to know which team
@@ -213,6 +215,7 @@ class Ball {
           this.passTarget = null;
           this.perfectHoming = false;
           this.uninterceptablePass = false;
+          this.naruhayaPassTimer = 0;
           this.planetaryHotline = null;
           this.shidouShot = false;
           this.shidouGuaranteed = false;
@@ -231,7 +234,16 @@ class Ball {
 
     this.checkGoal();
 
-    if(speed < 0.05 && this.z === 0){ this.vx = 0; this.vy = 0; this.spin = 0; if(this.state === 'pass' || this.state === 'shot'){ this.state = 'free'; this.passTarget = null; this.perfectHoming = false; this.uninterceptablePass = false; this.planetaryHotline = null; } }
+    if(speed < 0.05 && this.z === 0){ this.vx = 0; this.vy = 0; this.spin = 0; if(this.state === 'pass' || this.state === 'shot'){ this.state = 'free'; this.passTarget = null; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null; } }
+
+    if(this.state === 'pass' && this.naruhayaPassTimer > 0){
+      this.naruhayaPassTimer -= dt;
+      if(this.naruhayaPassTimer <= 0){
+        this.naruhayaPassTimer = 0;
+        this.perfectHoming = false;
+        this.uninterceptablePass = false;
+      }
+    }
 
     if(this.state === 'pass' && this.passTarget){
       const dToTarget = dist(this, this.passTarget);
@@ -295,10 +307,13 @@ class Ball {
     // Unlike the normal trap check (z < 15), Aryu can claim balls and shots
     // out of the air. His tall frame makes the reach generous even before he
     // activates Graceful Tackle, which widens it even more.
-    if(G.storyMode && (this.state === 'shot' || this.state === 'free') && this.z < 70 && !this.shidouGuaranteed && !this.saeGuaranteed){
+    if(G.storyMode && (this.state === 'shot' || this.state === 'free' || this.state === 'pass') && this.z < 70 &&
+       !this.shidouGuaranteed && !this.saeGuaranteed && !this.uninterceptablePass && !this.perfectHoming){
       for(const p of G.players){
         if(p.charKey !== 'aryu' || p.stunTimer > 0 || p.aryuReachCd > 0) continue;
         if(this.lastShooter && this.lastShooter.team === p.team) continue; // never stop his own shot
+        if(this.state === 'pass' && ((this.passTarget && this.passTarget.team === p.team) ||
+           (this.lastPasser && this.lastPasser.team === p.team))) continue;
         const reach = PLAYER_R * p.size + BALL_R + (p.interceptActive > 0 ? (p.isAwakened ? 150 : 110) : 55);
         if(dist(this, p) < reach){
           this.beOwnedBy(p);
@@ -376,7 +391,7 @@ class Ball {
     if(this.lastPasser && this.lastPasser.team !== player.team){ this.lastPasser = null; this.lastPassTime = 0; }
     const prevOwnerKey = prevTeam ? (prevTeam.heroKey || prevTeam.rivalKey || null) : null; const prevNagiCharging = prevTeam && prevTeam.nagiCharge > 0;
     const turnover = !!prevTeam && prevTeam !== player.team;
-    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
+    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
     this.lastTouch = player; this.lastTouchTeam = player.team; this.lastTouchTime = performance.now();
   if(player.charKey === 'isagi' && player.isagiAutoTimer > 0) player.isagiAutoPending = true;
   // KAISER: receiving the ball during Emperor's Route arms an automatic Kaiser Impact.
@@ -495,7 +510,7 @@ class Ball {
     this.y = shooter.y + Math.sin(angle) * (PLAYER_R * shooter.size + BALL_R + 3);
     this.z = shooter.nagiCharge > 0 ? 45 : 0; 
     this.vx = Math.cos(angle) * power; this.vy = Math.sin(angle) * power; this.vz = height;
-    this.spin = curve; this.state = 'shot'; this.owner = null; this.lastShooter = shooter; this.shotPower = power; this.perfectHoming = false; this.uninterceptablePass = false; this.planetaryHotline = null;
+    this.spin = curve; this.state = 'shot'; this.owner = null; this.lastShooter = shooter; this.shotPower = power; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null;
     shooter.hasBall = false;
     this.lastTouch = shooter; this.lastTouchTeam = shooter.team; this.lastTouchTime = performance.now();
     spawnParticles(shooter.x, shooter.y, isAbility ? (shooter.heroKey ? HEROES[shooter.heroKey].color : RIVALS[shooter.rivalKey].color) : '#ffaa00', 12);
@@ -525,7 +540,7 @@ class Ball {
     this.x = passer.x + Math.cos(angle) * (PLAYER_R * passer.size + BALL_R + 3);
     this.y = passer.y + Math.sin(angle) * (PLAYER_R * passer.size + BALL_R + 3);
     this.z = 0; this.vx = Math.cos(angle) * power; this.vy = Math.sin(angle) * power; this.vz = 0; this.spin = 0;
-    this.state = 'pass'; this.owner = null; this.passTarget = target; this.uninterceptablePass = false; this.perfectHoming = !!(passer.activeTimer > 0 && passer.heroKey === 'kurona'); passer.hasBall = false;
+    this.state = 'pass'; this.owner = null; this.passTarget = target; this.uninterceptablePass = false; this.perfectHoming = !!(passer.activeTimer > 0 && passer.heroKey === 'kurona'); this.naruhayaPassTimer = 0; passer.hasBall = false;
     // A pass must start from a clean ball state. Leftover shot flags can make a
     // later Sae pass behave like a shot, bypass interceptions, or spin oddly.
     this.lastShooter = null; this.shotPower = 0;
@@ -1869,7 +1884,7 @@ class Player {
         let clearAng = angleTo(this, {x: clearGoalX, y: FIELD.y + FIELD.h/2});
         clearAng += (rng() - 0.5) * 0.5;
         G.ball.state = 'free'; G.ball.owner = null; G.ball.passTarget = null;
-        G.ball.perfectHoming = false; G.ball.uninterceptablePass = false;
+        G.ball.perfectHoming = false; G.ball.uninterceptablePass = false; G.ball.naruhayaPassTimer = 0;
         G.ball.x = this.x + Math.cos(clearAng) * (PLAYER_R * this.size + BALL_R + 2);
         G.ball.y = this.y + Math.sin(clearAng) * (PLAYER_R * this.size + BALL_R + 2);
         G.ball.z = 4; G.ball.vx = Math.cos(clearAng) * (awakened ? 22 : 18);
@@ -1908,7 +1923,10 @@ class Player {
         this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 1.6 : 1.0);
         this.tackleCd = 2.0; this.tackleActive = 0.5;
         const ball = G.ball;
-        if(ball && (ball.state === 'free' || ball.state === 'shot') && !ball.shidouGuaranteed && !ball.saeGuaranteed &&
+        const stealablePass = !!(ball && ball.state === 'pass' && !ball.perfectHoming && !ball.uninterceptablePass &&
+          !(ball.passTarget && ball.passTarget.team === this.team) &&
+          !(ball.lastPasser && ball.lastPasser.team === this.team));
+        if(ball && (ball.state === 'free' || ball.state === 'shot' || stealablePass) && !ball.shidouGuaranteed && !ball.saeGuaranteed &&
            ball.z < 70 && !(ball.lastShooter && ball.lastShooter.team === this.team) &&
            dist(this, ball) < PLAYER_R * this.size + BALL_R + (this.isAwakened ? 150 : 110)){
           ball.beOwnedBy(this);
@@ -2216,8 +2234,9 @@ class Player {
         const ang = angleTo(this, barou);
         G.ball.shoot(this, 14, ang, 0, 0, true);
         G.ball.state = 'pass';
-        G.ball.uninterceptablePass = false;
+        G.ball.uninterceptablePass = true;
         G.ball.perfectHoming = true;
+        G.ball.naruhayaPassTimer = 1.0;
         G.ball.passTarget = barou;
         this.hasBall = false;
       }

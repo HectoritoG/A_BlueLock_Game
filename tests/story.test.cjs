@@ -260,10 +260,69 @@ test('cancelling the chapter 6 lineup modal cannot leak story state into normal 
   assert.match(confirm, /startGame\(heroKey, \{ matchId: match\.id,/);
 });
 
+test('normal menu launches ignore story-selected match and duration leftovers', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
+  const matchFn = html.match(/function getMenuMatchId\(\)\{[\s\S]*?\n\}/);
+  const durationFn = html.match(/function getMenuMatchDuration\(\)\{[\s\S]*?\n\}/);
+  assert.ok(matchFn && durationFn, 'menu match/duration helpers must exist');
+  const build = doc => new Function(
+    'MATCHES', 'MATCH_TIME', 'document',
+    matchFn[0] + '\n' + durationFn[0] + '\nreturn { getMenuMatchId, getMenuMatchDuration };'
+  )(constants.MATCHES, constants.MATCH_TIME, doc);
+  const docFor = (match, duration) => ({
+    querySelector(selector) {
+      if (selector.indexOf('#matchPills') === 0) return match ? { dataset: { match } } : null;
+      if (selector.indexOf('#durPills') === 0) return duration != null ? { dataset: { dur: String(duration) } } : null;
+      return null;
+    }
+  });
+
+  const pxg = build(docFor('pxg', 300));
+  assert.equal(pxg.getMenuMatchId(), 'pxg');
+  assert.equal(pxg.getMenuMatchDuration(), 300);
+  assert.equal(build(docFor('second6', 300)).getMenuMatchId(), 'japan',
+    'story matches can never become the menu match');
+  const fallback = build(docFor(null, null));
+  assert.equal(fallback.getMenuMatchId(), 'japan');
+  assert.equal(fallback.getMenuMatchDuration(), constants.MATCH_TIME);
+  assert.equal(build(docFor('japan', 'nope')).getMenuMatchDuration(), constants.MATCH_TIME);
+
+  const openFormation = html.slice(
+    html.indexOf('function openFormationEditor(){'),
+    html.indexOf('function saveFormationEditor(){')
+  );
+  assert.match(openFormation, /const menuMatchId = getMenuMatchId\(\);/);
+  assert.doesNotMatch(openFormation, /G\.selectedMatch/);
+  assert.match(html, /const matchDuration = \(startOptions\.matchDuration != null\)\s*\? startOptions\.matchDuration\s*: \(match\.story && match\.duration \? match\.duration : getMenuMatchDuration\(\)\);/);
+  assert.match(html, /startGame\(settings\.hostHero, \{ matchId: netMatchId, matchDuration: netDuration,/);
+});
+
+test('intercept and catch characters trigger their abilities on nearby loose balls', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
+  const aiku = html.slice(
+    html.indexOf('function checkAikuIntercept(){'),
+    html.indexOf('function checkDefensiveAbilities(){')
+  );
+  assert.match(aiku, /if\(!G\.ball\.owner && \(G\.ball\.state === 'free' \|\| G\.ball\.state === 'pass'\) &&/);
+  assert.match(aiku, /p\.aiTimer <= 0 && dist\(p, G\.ball\) < 200 && Math\.random\(\) < 0\.18 \* abMult/);
+  const carrierStart = aiku.indexOf('if(G.ball.owner && G.ball.owner.team !== p.team');
+  const carrierEnd = aiku.indexOf('// ...and when a loose ball is nearby');
+  assert.ok(carrierStart >= 0 && carrierEnd > carrierStart);
+  assert.doesNotMatch(aiku.slice(carrierStart, carrierEnd), /dist\(p, G\.ball\)/,
+    'the loose-ball trigger must not be unreachable inside the carrier branch');
+
+  const storyTrigger = html.match(/\/\/ === STORY INTERCEPT\/CATCH LOOSE-BALL TRIGGERS[\s\S]*?for\(const p of G\.players\)\{\s*if\(p\.team !== 'red'/);
+  assert.ok(storyTrigger, 'story loose-ball trigger block must exist');
+  const block = storyTrigger[0];
+  assert.match(block, /if\(G\.storyMode && G\.ball\)\{/);
+  assert.match(block, /if\(p\.charKey === 'aryu'\)\{[\s\S]*?const looseNear = \(G\.ball\.state === 'free' \|\| G\.ball\.state === 'pass' \|\| G\.ball\.state === 'shot'\) &&\s*G\.ball\.z < 70 && dist\(p, G\.ball\) < 220;/);
+  assert.match(block, /else if\(p\.rivalKey === 'hayate'\)\{[\s\S]*?const looseNear = \(G\.ball\.state === 'free' \|\| G\.ball\.state === 'pass' \|\| G\.ball\.state === 'shot'\) &&\s*G\.ball\.z < 60 && dist\(p, G\.ball\) < 300;/);
+});
+
 test('bluelock.html script cache-busting version is consistent', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
   const versions = [...html.matchAll(/<script src="\.\/game\/[^"]+\?v=([^"]+)"><\/script>/g)].map(m => m[1]);
   assert.ok(versions.length > 10, 'expected the game scripts to be versioned');
-  assert.deepEqual([...new Set(versions)], ['20261217b']);
-  assert.match(html, /<span id="roomBuildLabel">20261217b<\/span>/);
+  assert.deepEqual([...new Set(versions)], ['20261217c']);
+  assert.match(html, /<span id="roomBuildLabel">20261217c<\/span>/);
 });

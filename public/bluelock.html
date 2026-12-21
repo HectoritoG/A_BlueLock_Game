@@ -679,7 +679,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261217b</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261217c</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -876,26 +876,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261217b"></script>
-<script src="./game/core/math.js?v=20261217b"></script>
-<script src="./game/core/rng.js?v=20261217b"></script>
-<script src="./game/core/match-state.js?v=20261217b"></script>
-<script src="./game/core/loop.js?v=20261217b"></script>
-<script src="./game/entities.js?v=20261217b"></script>
-<script src="./game/render/entities.js?v=20261217b"></script>
-<script src="./game/ai.js?v=20261217b"></script>
-<script src="./game/audio/sfx.js?v=20261217b"></script>
-<script src="./game/session/local-session.js?v=20261217b"></script>
-<script src="./game/ui/hud.js?v=20261217b"></script>
-<script src="./game/input/input.js?v=20261217b"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261217b"></script>
-<script src="./game/net/protocol.js?v=20261217b"></script>
-<script src="./game/net/mqtt.js?v=20261217b"></script>
-<script src="./game/net/transport.js?v=20261217b"></script>
-<script src="./game/net/room.js?v=20261217b"></script>
-<script src="./game/net/snapshot.js?v=20261217b"></script>
-<script src="./game/net/interpolation.js?v=20261217b"></script>
-<script src="./game/ui/lobby.js?v=20261217b"></script>
+<script src="./game/core/constants.js?v=20261217c"></script>
+<script src="./game/core/math.js?v=20261217c"></script>
+<script src="./game/core/rng.js?v=20261217c"></script>
+<script src="./game/core/match-state.js?v=20261217c"></script>
+<script src="./game/core/loop.js?v=20261217c"></script>
+<script src="./game/entities.js?v=20261217c"></script>
+<script src="./game/render/entities.js?v=20261217c"></script>
+<script src="./game/ai.js?v=20261217c"></script>
+<script src="./game/audio/sfx.js?v=20261217c"></script>
+<script src="./game/session/local-session.js?v=20261217c"></script>
+<script src="./game/ui/hud.js?v=20261217c"></script>
+<script src="./game/input/input.js?v=20261217c"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261217c"></script>
+<script src="./game/net/protocol.js?v=20261217c"></script>
+<script src="./game/net/mqtt.js?v=20261217c"></script>
+<script src="./game/net/transport.js?v=20261217c"></script>
+<script src="./game/net/room.js?v=20261217c"></script>
+<script src="./game/net/snapshot.js?v=20261217c"></script>
+<script src="./game/net/interpolation.js?v=20261217c"></script>
+<script src="./game/ui/lobby.js?v=20261217c"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -1906,8 +1906,10 @@ function renderFormationEditor(){
   }
 }
 function openFormationEditor(){
-  const match = MATCHES[G.selectedMatch] || MATCHES.japan;
-  formationEditor.matchId = G.selectedMatch;
+  // The formation editor belongs to the normal menu, never to a story match.
+  const menuMatchId = getMenuMatchId();
+  const match = MATCHES[menuMatchId] || MATCHES.japan;
+  formationEditor.matchId = menuMatchId;
   formationEditor.heroKey = match.blueHeroes.includes(G.selectedHero) ? G.selectedHero : match.blueHeroes[0];
   formationEditor.open = true;
   renderFormationEditor();
@@ -2312,7 +2314,7 @@ function applyReplayPose(a, b, t){
   ball.rotation = (ba.rotation || 0) + ((bb.rotation || 0) - (ba.rotation || 0)) * t;
   ball.state = ba.state === 'owned' ? 'free' : (ba.state || 'free');
   ball.owner = null; ball.passTarget = null;
-  ball.perfectHoming = false; ball.uninterceptablePass = false; ball.planetaryHotline = null;
+  ball.perfectHoming = false; ball.uninterceptablePass = false; ball.naruhayaPassTimer = 0; ball.planetaryHotline = null;
   ball.massDestructionShot = !!ba.massDestructionShot;
   ball.shidouShot = !!ba.shidouShot;
   ball.shidouGuaranteed = !!ba.shidouGuaranteed;
@@ -2489,7 +2491,7 @@ function updateAI(player, dt){
         spawnParticles(player.x, player.y, '#b14aed', 20); return;
       }
       if(G.ball.isagiAwakened) saveChance *= 0.2;
-      if(Math.random() < saveChance){ G.ball.vx *= -0.3; G.ball.vy = (Math.random() - 0.5) * 4; G.ball.vz = 3; G.ball.state = 'free'; G.ball.uninterceptablePass = false; G.ball.lastShooter = null; G.ball.lastPasser = null; G.ball.lastPassTime = 0; G.ball.spin = 0; G.ball.shidouShot = false; G.ball.shidouGuaranteed = false; G.ball.saeGuaranteed = false; G.ball.massDestructionShot = false; G.ball.rinCurved = false; G.ball.nagiAwakened = false; G.ball.isagiAwakened = false; G.ball.shotPower = 0; spawnParticles(player.x, player.y, '#ffff00', 15); G.cameraShake = 0; SFX.save(); SFX.cheer(0.18); G.recentSave = { team: player.team, timer: 3.0 }; }
+      if(Math.random() < saveChance){ G.ball.vx *= -0.3; G.ball.vy = (Math.random() - 0.5) * 4; G.ball.vz = 3; G.ball.state = 'free'; G.ball.uninterceptablePass = false; G.ball.perfectHoming = false; G.ball.naruhayaPassTimer = 0; G.ball.lastShooter = null; G.ball.lastPasser = null; G.ball.lastPassTime = 0; G.ball.spin = 0; G.ball.shidouShot = false; G.ball.shidouGuaranteed = false; G.ball.saeGuaranteed = false; G.ball.massDestructionShot = false; G.ball.rinCurved = false; G.ball.nagiAwakened = false; G.ball.isagiAwakened = false; G.ball.shotPower = 0; spawnParticles(player.x, player.y, '#ffff00', 15); G.cameraShake = 0; SFX.save(); SFX.cheer(0.18); G.recentSave = { team: player.team, timer: 3.0 }; }
     }
     if(player.hasBall && player.aiTimer <= 0){ const mates = G.players.filter(p => p.team === player.team && p.type !== 'goalkeeper'); let best = null, bestAdv = -Infinity; for(const m of mates){ const adv = player.team === 'blue' ? m.x : -m.x; if(adv > bestAdv){ bestAdv = adv; best = m; } } if(best){ player.doPass(best); } else { player.doShoot(); } player.aiTimer = 1.0; }
     return;
@@ -3188,8 +3190,9 @@ function handleShotReact(player, dt, ownGoalX, goalX, ctx){
 }
 
 function checkAikuIntercept(){
+  const abMult = DIFFICULTY[getEffectiveDifficulty()].rivalAbility;
   for(const p of G.players){
-    if(p.rivalKey !== 'aiku' || p.activeCd > 0) continue;
+    if(p.rivalKey !== 'aiku' || p.activeCd > 0 || p.stunTimer > 0 || p.isHuman || p.isRemoteHuman) continue;
     if(G.ball.state === 'shot' && G.ball.z < 40){
       const ballGoingToGoal = (p.team === 'red' && G.ball.vx < -1) || (p.team === 'blue' && G.ball.vx > 1);
       if(ballGoingToGoal){
@@ -3212,10 +3215,11 @@ function checkAikuIntercept(){
       if(dToOwnGoal < 900 && dist(p, G.ball.owner) < 300 && Math.random() < 0.3){
         p.useAbility(); p.aiTimer = 1.0;
       }
-      // Aiku also uses intercept when ball is free/passed and nearby
-      if((G.ball.state === 'free' || G.ball.state === 'pass') && dist(p, G.ball) < 200 && Math.random() < 0.18){
-        p.useAbility(); p.aiTimer = 1.0;
-      }
+    }
+    // ...and when a loose ball is nearby, even if nobody owns it.
+    if(!G.ball.owner && (G.ball.state === 'free' || G.ball.state === 'pass') &&
+       p.aiTimer <= 0 && dist(p, G.ball) < 200 && Math.random() < 0.18 * abMult){
+      p.useAbility(); p.aiTimer = 1.0;
     }
   }
 }
@@ -3223,6 +3227,38 @@ function checkAikuIntercept(){
 // === KARASU & REO DEFENSIVE ABILITY TRIGGERS ===
 function checkDefensiveAbilities(){
   const abMult = DIFFICULTY[getEffectiveDifficulty()].rivalAbility;
+  // === STORY INTERCEPT/CATCH LOOSE-BALL TRIGGERS (ARYU & HAYATE) ===
+  // They read a loose ball near them and activate their intercept window
+  // even when nobody owns the ball. Their kits stay story-only and can be on
+  // either team, so this pass is not limited to red rivals.
+  if(G.storyMode && G.ball){
+    for(const p of G.players){
+      if(p.activeCd > 0 || p.hasBall || p.isHuman || p.isRemoteHuman || p.stunTimer > 0) continue;
+      if(p.charKey === 'aryu'){
+        if(p.aryuReachCd > 0) continue;
+        const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass' || G.ball.state === 'shot') &&
+          G.ball.z < 70 && dist(p, G.ball) < 220;
+        const ownAttack = (G.ball.state === 'pass' &&
+          ((G.ball.passTarget && G.ball.passTarget.team === p.team) || (G.ball.lastPasser && G.ball.lastPasser.team === p.team))) ||
+          (G.ball.state === 'shot' && G.ball.lastShooter && G.ball.lastShooter.team === p.team);
+        if(looseNear && !ownAttack && Math.random() < 0.35 * abMult){
+          p.useAbility();
+          p.aiTimer = 0.8;
+        }
+      } else if(p.rivalKey === 'hayate'){
+        const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass' || G.ball.state === 'shot') &&
+          G.ball.z < 60 && dist(p, G.ball) < 300;
+        const ownAttack = (G.ball.state === 'pass' &&
+          ((G.ball.passTarget && G.ball.passTarget.team === p.team) || (G.ball.lastPasser && G.ball.lastPasser.team === p.team))) ||
+          (G.ball.state === 'shot' && G.ball.lastShooter && G.ball.lastShooter.team === p.team);
+        if(looseNear && !ownAttack && Math.random() < 0.35 * abMult){
+          p.facingAngle = angleTo(p, G.ball);
+          p.useAbility();
+          p.aiTimer = 1.2;
+        }
+      }
+    }
+  }
   for(const p of G.players){
     if(p.team !== 'red' || p.activeCd > 0 || p.hasBall || p.isHuman || p.isRemoteHuman) continue;
     
@@ -3254,11 +3290,6 @@ function checkDefensiveAbilities(){
           p.useAbility();
           p.aiTimer = 1.5;
         }
-      }
-      // With the short cooldown he keeps the wall up even for a loose ball.
-      if((G.ball.state === 'free' || G.ball.state === 'pass') && dist(p, G.ball) < 200 && Math.random() < 0.18 * abMult){
-        p.useAbility();
-        p.aiTimer = 1.0;
       }
     }
 
@@ -3327,10 +3358,8 @@ function checkDefensiveAbilities(){
       }
       if(p.rivalKey === 'hayate'){
         const owner = G.ball.owner;
-        const looseNear = (G.ball.state === 'free' || G.ball.state === 'pass' || G.ball.state === 'shot') &&
-          G.ball.z < 60 && dist(p, G.ball) < 300;
         const carrierNear = owner && owner.team !== p.team && dist(p, owner) < 240;
-        if((looseNear || carrierNear) && Math.random() < 0.35 * abMult){
+        if(carrierNear && Math.random() < 0.35 * abMult){
           p.facingAngle = angleTo(p, G.ball);
           p.useAbility();
           p.aiTimer = 1.2;
@@ -4283,7 +4312,7 @@ function resetPositions(){
     p.formationHome = { x: p.x, y: p.y };
     resetPlayerState(p);
   });
-  G.ball.x = cx; G.ball.y = FIELD.y + FIELD.h/2; G.ball.z = 0; G.ball.vx = 0; G.ball.vy = 0; G.ball.vz = 0; G.ball.state = 'free'; G.ball.owner = null; G.ball.passTarget = null; G.ball.perfectHoming = false; G.ball.uninterceptablePass = false; G.ball.lastShooter = null; G.ball.lastPasser = null; G.ball.lastPassTime = 0; G.ball.shotPower = 0; G.ball.spin = 0; G.ball.rotation = 0; G.ball.dribblePhase = 0; G.ball.shidouShot = false; G.ball.shidouGuaranteed = false; G.ball.saeGuaranteed = false; G.ball.massDestructionShot = false; G.ball.nagiAwakened = false; G.ball.isagiAwakened = false; G.ball.rinCurved = false; G.ball.rinFarPostY = 0; G.ball.planetaryHotline = null; G.ball.lastTouch = null; G.ball.lastTouchTeam = null; G.ball.lastTouchTime = 0; G.illusions = []; G.yukimiyaGhosts = []; G.hioriSnowfields = []; G.kuronaBlackHoles = []; G.karasuCrow = null; G.particles = []; G.trails = []; G.cameraShake = 0; G.recentSave = { team: null, timer: 0 }; G.shidouAnimActive = false; G.shidouAnimTimer = 0; G.shidouAnimPlayer = null;
+  G.ball.x = cx; G.ball.y = FIELD.y + FIELD.h/2; G.ball.z = 0; G.ball.vx = 0; G.ball.vy = 0; G.ball.vz = 0; G.ball.state = 'free'; G.ball.owner = null; G.ball.passTarget = null; G.ball.perfectHoming = false; G.ball.uninterceptablePass = false; G.ball.naruhayaPassTimer = 0; G.ball.lastShooter = null; G.ball.lastPasser = null; G.ball.lastPassTime = 0; G.ball.shotPower = 0; G.ball.spin = 0; G.ball.rotation = 0; G.ball.dribblePhase = 0; G.ball.shidouShot = false; G.ball.shidouGuaranteed = false; G.ball.saeGuaranteed = false; G.ball.massDestructionShot = false; G.ball.nagiAwakened = false; G.ball.isagiAwakened = false; G.ball.rinCurved = false; G.ball.rinFarPostY = 0; G.ball.planetaryHotline = null; G.ball.lastTouch = null; G.ball.lastTouchTeam = null; G.ball.lastTouchTime = 0; G.illusions = []; G.yukimiyaGhosts = []; G.hioriSnowfields = []; G.kuronaBlackHoles = []; G.karasuCrow = null; G.particles = []; G.trails = []; G.cameraShake = 0; G.recentSave = { team: null, timer: 0 }; G.shidouAnimActive = false; G.shidouAnimTimer = 0; G.shidouAnimPlayer = null;
   resetTactics();
   SFX.whistle(false);
 }
@@ -4690,6 +4719,18 @@ function showGameUI(){
   const pauseTitle = document.querySelector('#pauseScreen .pause-title');
   if(pauseTitle) pauseTitle.textContent = 'PAUSA';
 }
+function getMenuMatchId(){
+  const activeMatch = (typeof document !== 'undefined') ? document.querySelector('#matchPills .option-pill.active') : null;
+  const matchId = activeMatch ? activeMatch.dataset.match : null;
+  return (matchId && MATCHES[matchId] && !MATCHES[matchId].story) ? matchId : 'japan';
+}
+function getMenuMatchDuration(){
+  // Normal menu launches read the selected duration pill instead of the
+  // mutable G.matchDuration, which a story chapter may have overwritten.
+  const activeDur = (typeof document !== 'undefined') ? document.querySelector('#durPills .option-pill.active') : null;
+  const parsed = activeDur ? parseInt(activeDur.dataset.dur, 10) : NaN;
+  return (Number.isFinite(parsed) && parsed > 0) ? parsed : MATCH_TIME;
+}
 function startGame(heroKey, options){
   const startOptions = options || {};
   const match = MATCHES[startOptions.matchId || G.selectedMatch] || MATCHES.japan;
@@ -4709,10 +4750,13 @@ function startGame(heroKey, options){
   G.storyHalftimeDone = false;
   G.halftimeModalOpen = false;
   closeLineupModal();
+  const matchDuration = (startOptions.matchDuration != null)
+    ? startOptions.matchDuration
+    : (match.story && match.duration ? match.duration : getMenuMatchDuration());
   session.start({
     selectedHero: selectedHero,
     selectedMatch: match ? match.id : undefined,
-    matchDuration: (startOptions.matchDuration != null) ? startOptions.matchDuration : G.matchDuration
+    matchDuration: matchDuration
   });
   G.netMode = startOptions.netMode || 'local';
   G.localPlayerId = null;
@@ -4797,10 +4841,12 @@ function startNetworkMatch(payload){
   netSnapshotAt = 0;
   netRemoteInput = { up:false, down:false, left:false, right:false };
   netRemoteActions = [];
-  G.selectedMatch = settings.matchId || G.selectedMatch;
+  const netMatchId = settings.matchId || G.selectedMatch;
+  const netDuration = (settings.duration != null) ? settings.duration : G.matchDuration;
+  G.selectedMatch = netMatchId;
   G.difficulty = settings.difficulty || G.difficulty;
-  G.matchDuration = settings.duration || G.matchDuration;
-  startGame(settings.hostHero, { netMode: 'host', guestHero: settings.guestHero });
+  G.matchDuration = netDuration;
+  startGame(settings.hostHero, { matchId: netMatchId, matchDuration: netDuration, netMode: 'host', guestHero: settings.guestHero });
   const hostPlayer = getActivePlayer();
   const guestPlayer = G.players.find(p => p.isRemoteHuman);
   if(netRoom){

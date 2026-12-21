@@ -401,6 +401,101 @@ test('Naruhaya passes to Barou before vanishing in story mode', () => {
   assert.ok(naruhaya.invisibleTimer > 0, 'he vanishes after the pass');
 });
 
+test('Naruhaya phantom pass becomes interceptable after its first second', () => {
+  const runtime = createRuntime();
+  runtime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const naruhaya = new Player(100, 400, 'red', 'hero', 'naruhaya', 'MID');
+  const barou = new Player(3500, 400, 'red', 'hero', 'barou', 'FWD');
+  const defender = new Player(750, 400, 'blue', 'hero', 'isagi', 'MID');
+  runtime.G.players = [naruhaya, barou, defender];
+  ball.owner = naruhaya; ball.state = 'owned'; naruhaya.hasBall = true;
+
+  assert.equal(naruhaya.useAbility(), true);
+  assert.equal(ball.naruhayaPassTimer, 1.0);
+  assert.equal(ball.perfectHoming, true);
+  assert.equal(ball.uninterceptablePass, true);
+
+  for (let i = 0; i < 55; i++) ball.update(1 / 60);
+  assert.equal(ball.owner, null, 'the pass cannot be intercepted during its first second');
+  assert.equal(ball.perfectHoming, true);
+
+  for (let i = 0; i < 10; i++) ball.update(1 / 60);
+  assert.equal(ball.owner, null, 'the defender is not on the ball yet');
+  assert.equal(ball.naruhayaPassTimer, 0, 'the immunity timer must expire after one second');
+  assert.equal(ball.perfectHoming, false, 'the pass stops being a perfect-homing pass');
+  assert.equal(ball.uninterceptablePass, false, 'the pass becomes interceptable after its first second');
+
+  for (let i = 0; i < 180 && !ball.owner; i++) ball.update(1 / 60);
+  assert.equal(ball.owner, defender, 'the pass must become interceptable after its first second');
+});
+
+test('Naruhaya pass immunity timer clears on possession, new pass and loose ball', () => {
+  const runtime = createRuntime();
+  runtime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const naruhaya = new Player(100, 400, 'red', 'hero', 'naruhaya', 'MID');
+  const barou = new Player(800, 400, 'red', 'hero', 'barou', 'FWD');
+  runtime.G.players = [naruhaya, barou];
+  ball.owner = naruhaya; ball.state = 'owned'; naruhaya.hasBall = true;
+
+  assert.equal(naruhaya.useAbility(), true);
+  assert.equal(ball.naruhayaPassTimer, 1.0);
+  ball.beOwnedBy(barou);
+  assert.equal(ball.state, 'owned');
+  assert.equal(ball.naruhayaPassTimer, 0);
+  assert.equal(ball.perfectHoming, false);
+  assert.equal(ball.uninterceptablePass, false);
+
+  ball.owner = naruhaya; ball.state = 'owned'; naruhaya.hasBall = true;
+  ball.pass(naruhaya, barou, 14);
+  assert.equal(ball.state, 'pass');
+  assert.equal(ball.perfectHoming, false);
+  assert.equal(ball.uninterceptablePass, false);
+  assert.equal(ball.naruhayaPassTimer, 0);
+
+  ball.state = 'pass';
+  ball.perfectHoming = true;
+  ball.uninterceptablePass = true;
+  ball.naruhayaPassTimer = 0.5;
+  ball.x = 2000; ball.y = 400;
+  ball.vx = 0; ball.vy = 0; ball.z = 0;
+  runtime.G.players = [];
+  ball.update(1 / 60);
+  assert.equal(ball.state, 'free');
+  assert.equal(ball.naruhayaPassTimer, 0);
+  assert.equal(ball.perfectHoming, false);
+  assert.equal(ball.uninterceptablePass, false);
+});
+
+test('Aryu claims an enemy pass with his story reach, but not a perfect-homing pass', () => {
+  const runtime = createRuntime();
+  runtime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const target = new Player(2000, 400, 'blue', 'hero', 'nagi', 'FWD');
+  const aryu = new Player(330, 400, 'red', 'hero', 'aryu', 'MID');
+  runtime.G.players = [passer, target, aryu];
+  ball.state = 'pass';
+  ball.x = 200; ball.y = 400; ball.z = 0; ball.vx = 8; ball.vy = 0;
+  ball.passTarget = target; ball.lastPasser = passer;
+  ball.perfectHoming = true;
+
+  assert.equal(aryu.useAbility(), true);
+  ball.update(1 / 60);
+  assert.equal(ball.owner, null, 'a perfect-homing pass stays uninterceptable');
+
+  ball.perfectHoming = false;
+  ball.update(1 / 60);
+  assert.equal(ball.owner, aryu, 'Aryu must claim an enemy pass inside his active reach');
+});
+
 test('Barou zigzag charge keeps a contained range with sharp lateral turns in story mode', () => {
   const runtime = createRuntime();
   runtime.G.storyMode = true;
