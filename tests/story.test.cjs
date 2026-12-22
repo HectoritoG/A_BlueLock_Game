@@ -323,6 +323,6 @@ test('bluelock.html script cache-busting version is consistent', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
   const versions = [...html.matchAll(/<script src="\.\/game\/[^"]+\?v=([^"]+)"><\/script>/g)].map(m => m[1]);
   assert.ok(versions.length > 10, 'expected the game scripts to be versioned');
-  assert.deepEqual([...new Set(versions)], ['20261217c']);
-  assert.match(html, /<span id="roomBuildLabel">20261217c<\/span>/);
+  assert.deepEqual([...new Set(versions)], ['20261222a']);
+  assert.match(html, /<span id="roomBuildLabel">20261222a<\/span>/);
 });

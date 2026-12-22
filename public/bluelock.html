@@ -679,7 +679,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261217c</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261222a</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -876,26 +876,26 @@
 </div>
 <div id="btnMobilePause">⏸</div>
 
-<script src="./game/core/constants.js?v=20261217c"></script>
-<script src="./game/core/math.js?v=20261217c"></script>
-<script src="./game/core/rng.js?v=20261217c"></script>
-<script src="./game/core/match-state.js?v=20261217c"></script>
-<script src="./game/core/loop.js?v=20261217c"></script>
-<script src="./game/entities.js?v=20261217c"></script>
-<script src="./game/render/entities.js?v=20261217c"></script>
-<script src="./game/ai.js?v=20261217c"></script>
-<script src="./game/audio/sfx.js?v=20261217c"></script>
-<script src="./game/session/local-session.js?v=20261217c"></script>
-<script src="./game/ui/hud.js?v=20261217c"></script>
-<script src="./game/input/input.js?v=20261217c"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261217c"></script>
-<script src="./game/net/protocol.js?v=20261217c"></script>
-<script src="./game/net/mqtt.js?v=20261217c"></script>
-<script src="./game/net/transport.js?v=20261217c"></script>
-<script src="./game/net/room.js?v=20261217c"></script>
-<script src="./game/net/snapshot.js?v=20261217c"></script>
-<script src="./game/net/interpolation.js?v=20261217c"></script>
-<script src="./game/ui/lobby.js?v=20261217c"></script>
+<script src="./game/core/constants.js?v=20261222a"></script>
+<script src="./game/core/math.js?v=20261222a"></script>
+<script src="./game/core/rng.js?v=20261222a"></script>
+<script src="./game/core/match-state.js?v=20261222a"></script>
+<script src="./game/core/loop.js?v=20261222a"></script>
+<script src="./game/entities.js?v=20261222a"></script>
+<script src="./game/render/entities.js?v=20261222a"></script>
+<script src="./game/ai.js?v=20261222a"></script>
+<script src="./game/audio/sfx.js?v=20261222a"></script>
+<script src="./game/session/local-session.js?v=20261222a"></script>
+<script src="./game/ui/hud.js?v=20261222a"></script>
+<script src="./game/input/input.js?v=20261222a"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261222a"></script>
+<script src="./game/net/protocol.js?v=20261222a"></script>
+<script src="./game/net/mqtt.js?v=20261222a"></script>
+<script src="./game/net/transport.js?v=20261222a"></script>
+<script src="./game/net/room.js?v=20261222a"></script>
+<script src="./game/net/snapshot.js?v=20261222a"></script>
+<script src="./game/net/interpolation.js?v=20261222a"></script>
+<script src="./game/ui/lobby.js?v=20261222a"></script>
 <script>
 // === SHARED CORE (classic bridge until main.js is modularized) ===
 const {
@@ -2493,7 +2493,18 @@ function updateAI(player, dt){
       if(G.ball.isagiAwakened) saveChance *= 0.2;
       if(Math.random() < saveChance){ G.ball.vx *= -0.3; G.ball.vy = (Math.random() - 0.5) * 4; G.ball.vz = 3; G.ball.state = 'free'; G.ball.uninterceptablePass = false; G.ball.perfectHoming = false; G.ball.naruhayaPassTimer = 0; G.ball.lastShooter = null; G.ball.lastPasser = null; G.ball.lastPassTime = 0; G.ball.spin = 0; G.ball.shidouShot = false; G.ball.shidouGuaranteed = false; G.ball.saeGuaranteed = false; G.ball.massDestructionShot = false; G.ball.rinCurved = false; G.ball.nagiAwakened = false; G.ball.isagiAwakened = false; G.ball.shotPower = 0; spawnParticles(player.x, player.y, '#ffff00', 15); G.cameraShake = 0; SFX.save(); SFX.cheer(0.18); G.recentSave = { team: player.team, timer: 3.0 }; }
     }
-    if(player.hasBall && player.aiTimer <= 0){ const mates = G.players.filter(p => p.team === player.team && p.type !== 'goalkeeper'); let best = null, bestAdv = -Infinity; for(const m of mates){ const adv = player.team === 'blue' ? m.x : -m.x; if(adv > bestAdv){ bestAdv = adv; best = m; } } if(best){ player.doPass(best); } else { player.doShoot(); } player.aiTimer = 1.0; }
+    if(player.hasBall && player.aiTimer <= 0){
+      const mates = G.players.filter(p => p.team === player.team && p.type !== 'goalkeeper');
+      let best = null, bestAdv = -Infinity;
+      for(const m of mates){
+        const adv = player.team === 'blue' ? m.x : -m.x;
+        if(adv <= bestAdv) continue;
+        if(!player.choosePassType(m)) continue;
+        bestAdv = adv; best = m;
+      }
+      if(best && player.doPass(best)){ /* cleared to a safe mate */ } else { player.doShoot(); }
+      player.aiTimer = 1.0;
+    }
     return;
   }
 
@@ -2908,20 +2919,21 @@ function handleBallOwner(player, dt, goalX){
     }
     if(Math.random() < chance){ player.doShoot(); player.aiTimer = 1.0; return; } 
   }
-  if(player.aiTimer <= 0){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 60); if(opps.length > 0 || dToGoal > 350){ const target = player.findBestPassTarget(); if(target && Math.random() < 0.05){ player.doPass(target); player.aiTimer = 1.0; return; } } }
+  if(player.aiTimer <= 0){ const opps = G.players.filter(p => p.team !== player.team && dist(player, p) < 60); if(opps.length > 0 || dToGoal > 350){ const target = player.findBestPassTarget(); if(target && Math.random() < 0.05 && player.doPass(target)){ player.aiTimer = 1.0; return; } } }
   // KARASU, REO & AIKU: Immediately pass to best forward when they get the ball
   if((player.rivalKey === 'karasu' || player.rivalKey === 'reo' || player.rivalKey === 'aiku') && player.aiTimer <= 0 && dToGoal > 250){
     const forwards = G.players.filter(p => p.team === player.team && p !== player && p.type !== 'goalkeeper' && p.role === 'FWD');
     if(forwards.length > 0){
-      // Find the forward closest to the opponent's goal
+      // Find the forward closest to the opponent's goal with a clear lane
       const goalX = player.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const bestFwd = forwards.reduce((best, f) => {
-        const dBest = Math.abs(best.x - goalX);
+      let bestFwd = null, bestDist = Infinity;
+      for(const f of forwards){
         const dF = Math.abs(f.x - goalX);
-        return dF < dBest ? f : best;
-      });
-      if(bestFwd && Math.random() < 0.35){
-        player.doPass(bestFwd);
+        if(dF >= bestDist) continue;
+        if(!player.choosePassType(f)) continue;
+        bestDist = dF; bestFwd = f;
+      }
+      if(bestFwd && Math.random() < 0.35 && player.doPass(bestFwd)){
         player.aiTimer = 1.0;
         return;
       }
@@ -2932,8 +2944,7 @@ function handleBallOwner(player, dt, goalX){
     const loki = G.players.find(p => p.team === player.team && p.rivalKey === 'loki');
     const shidou = G.players.find(p => p.team === player.team && p.rivalKey === 'shidou');
     const target = loki || shidou;
-    if(target && Math.random() < 0.40){
-      player.doPass(target);
+    if(target && Math.random() < 0.40 && player.doPass(target)){
       player.aiTimer = 1.0;
       return;
     }
@@ -2941,8 +2952,7 @@ function handleBallOwner(player, dt, goalX){
   // NANASE: Frequently pass to Rin PXG
   if(player.rivalKey === 'nanase' && player.aiTimer <= 0 && player.hasBall){
     const rinpxg = G.players.find(p => p.team === player.team && p.rivalKey === 'rinpxg');
-    if(rinpxg && Math.random() < 0.45){
-      player.doPass(rinpxg);
+    if(rinpxg && Math.random() < 0.45 && player.doPass(rinpxg)){
       player.aiTimer = 0.5;
       return;
     }

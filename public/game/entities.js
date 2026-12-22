@@ -71,11 +71,99 @@
       return Math.pow(base, dt * PHYSICS_HZ);
     }
 
+    // Lofted passes arc over defenders. These mirror the fixed 60 Hz gravity
+    // and drag in Ball.update so the lane evaluator and the pass launch agree
+    // on where the ball will be. Ground and air friction are the pass-state
+    // values used by Ball.update.
+    const PASS_GROUND_FRICTION = 0.978;
+    const PASS_AIR_FRICTION = 0.994;
+    const PASS_GRAVITY_STEP = 0.4;
+    const LOFT_HEIGHT_FACTOR = PASS_GRAVITY_STEP * 0.5;
+    const LOFT_MIN_FRAMES = 22;
+    const LOFT_MAX_FRAMES = 64;
+    const PASS_LANE_MARGIN = 4;
+    function loftTravelFactor(frames){
+      return (1 - Math.pow(PASS_AIR_FRICTION, frames)) / (1 - PASS_AIR_FRICTION);
+    }
+    function computePassLaunch(passer, target, power, options){
+      const opts = options || {};
+      const lofted = opts.passType === 'lofted';
+      const d = dist(passer, target);
+      const startOffset = PLAYER_R * (passer.size || 1) + BALL_R + 3;
+      if(lofted){
+        // A loft's height should depend on the distance, not on the passer's
+        // power: strong passers hit it harder, not flatter.
+        const frames = clamp(
+          Math.round(opts.arcFrames || (Math.sqrt(Math.max(d, 1)) * 2.4)),
+          LOFT_MIN_FRAMES,
+          LOFT_MAX_FRAMES
+        );
+        const leadX = target.x + (target.vx || 0) * frames * 0.8;
+        const leadY = target.y + (target.vy || 0) * frames * 0.8;
+        const angle = angleTo(passer, {x: leadX, y: leadY});
+        const travel = Math.max(8, Math.hypot(leadX - passer.x, leadY - passer.y) - startOffset);
+        const speed = travel / Math.max(loftTravelFactor(frames), 0.001);
+        return {
+          x: passer.x + Math.cos(angle) * startOffset,
+          y: passer.y + Math.sin(angle) * startOffset,
+          z: 0,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          vz: LOFT_HEIGHT_FACTOR * (frames - 1),
+          frames,
+          leadX,
+          leadY,
+          passType: 'lofted'
+        };
+      }
+      const flightTime = d / Math.max(power, 1);
+      const leadX = target.x + (target.vx || 0) * flightTime * 0.8;
+      const leadY = target.y + (target.vy || 0) * flightTime * 0.8;
+      const angle = angleTo(passer, {x: leadX, y: leadY});
+      return {
+        x: passer.x + Math.cos(angle) * startOffset,
+        y: passer.y + Math.sin(angle) * startOffset,
+        z: 0,
+        vx: Math.cos(angle) * power,
+        vy: Math.sin(angle) * power,
+        vz: 0,
+        frames: flightTime,
+        leadX,
+        leadY,
+        passType: 'ground'
+      };
+    }
+    function getPassInterceptProfile(opponent){
+      if(!opponent || opponent.stunTimer > 0 || opponent.freezeTimer > 0) return null;
+      if(opponent.type === 'goalkeeper'){
+        return { reach: PLAYER_R * (opponent.size || 1) + BALL_R + 12, maxZ: 15 };
+      }
+      let reach = PLAYER_R * (opponent.size || 1) + BALL_R + 3;
+      let maxZ = 10;
+      // Story-only aerial specialists can pluck passes out of the air. Keep
+      // these extra reaches behind G.storyMode so normal matches stay as-is.
+      if(G.storyMode){
+        if(opponent.charKey === 'aryu' && !(opponent.aryuReachCd > 0)){
+          const aryuReach = PLAYER_R * (opponent.size || 1) + BALL_R +
+            (opponent.interceptActive > 0 ? (opponent.isAwakened ? 150 : 110) : 55);
+          reach = Math.max(reach, aryuReach);
+          maxZ = Math.max(maxZ, 70);
+        }
+        if(opponent.rivalKey === 'hayate' && opponent.interceptActive > 0){
+          const hayateReach = PLAYER_R * (opponent.size || 1) + BALL_R + (opponent.isAwakened ? 130 : 85);
+          reach = Math.max(reach, hayateReach);
+          maxZ = Math.max(maxZ, 60);
+        }
+      }
+      return { reach, maxZ };
+    }
+
 class Ball {
   constructor(){
     this.x = FIELD.x + FIELD.w/2; this.y = FIELD.y + FIELD.h/2; this.z = 0;
     this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0;
     this.state = 'free'; this.owner = null; this.passTarget = null; this.perfectHoming = false; this.uninterceptablePass = false;
+    this.passType = 'ground';
     // Naruhaya's phantom pass is only uninterceptable during its first second.
     this.naruhayaPassTimer = 0;
     this.lastShooter = null; this.shotPower = 0; this.rotation = 0;
@@ -270,7 +358,7 @@ class Ball {
       if(targetHit && this.z < 12){ this.beOwnedBy(this.passTarget); spawnParticles(this.x, this.y, this.passTarget.team === 'blue' ? '#00d9ff' : '#ff2e63', 8); return; }
       for(const p of G.players){
         if(this.uninterceptablePass) break;
-        if(p.team === this.passTarget.team || p.stunTimer > 0) continue;
+        if(p.team === this.passTarget.team || p.stunTimer > 0 || p.freezeTimer > 0) continue;
         if(p.type === 'goalkeeper' && p.team !== this.passTarget.team){ const d = dist(this, p); if(d < PLAYER_R + BALL_R + 12 && this.z < 15){ this.beOwnedBy(p); spawnParticles(this.x, this.y, '#ffff00', 10); audio.intercept(); return; } continue; }
         if(this.perfectHoming) continue; // Perfect homing passes cannot be intercepted by field players
         const d = dist(this, p);
@@ -310,7 +398,7 @@ class Ball {
     if(G.storyMode && (this.state === 'shot' || this.state === 'free' || this.state === 'pass') && this.z < 70 &&
        !this.shidouGuaranteed && !this.saeGuaranteed && !this.uninterceptablePass && !this.perfectHoming){
       for(const p of G.players){
-        if(p.charKey !== 'aryu' || p.stunTimer > 0 || p.aryuReachCd > 0) continue;
+        if(p.charKey !== 'aryu' || p.stunTimer > 0 || p.freezeTimer > 0 || p.aryuReachCd > 0) continue;
         if(this.lastShooter && this.lastShooter.team === p.team) continue; // never stop his own shot
         if(this.state === 'pass' && ((this.passTarget && this.passTarget.team === p.team) ||
            (this.lastPasser && this.lastPasser.team === p.team))) continue;
@@ -335,7 +423,7 @@ class Ball {
     if(G.storyMode && (this.state === 'free' || this.state === 'pass' || this.state === 'shot') && this.z < 60 &&
        !this.shidouGuaranteed && !this.saeGuaranteed && !this.uninterceptablePass && !this.perfectHoming){
       for(const p of G.players){
-        if(p.rivalKey !== 'hayate' || p.stunTimer > 0 || p.interceptActive <= 0) continue;
+        if(p.rivalKey !== 'hayate' || p.stunTimer > 0 || p.freezeTimer > 0 || p.interceptActive <= 0) continue;
         if(this.lastShooter && this.lastShooter.team === p.team) continue;
         if(this.lastPasser && this.lastPasser.team === p.team) continue;
         const reach = PLAYER_R * p.size + BALL_R + (p.isAwakened ? 130 : 85);
@@ -391,7 +479,7 @@ class Ball {
     if(this.lastPasser && this.lastPasser.team !== player.team){ this.lastPasser = null; this.lastPassTime = 0; }
     const prevOwnerKey = prevTeam ? (prevTeam.heroKey || prevTeam.rivalKey || null) : null; const prevNagiCharging = prevTeam && prevTeam.nagiCharge > 0;
     const turnover = !!prevTeam && prevTeam !== player.team;
-    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
+    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.passType = 'ground'; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
     this.lastTouch = player; this.lastTouchTeam = player.team; this.lastTouchTime = performance.now();
   if(player.charKey === 'isagi' && player.isagiAutoTimer > 0) player.isagiAutoPending = true;
   // KAISER: receiving the ball during Emperor's Route arms an automatic Kaiser Impact.
@@ -486,7 +574,7 @@ class Ball {
       spawnParticles(player.x, player.y, awakenedHotline ? '#ff00ff' : '#c27890', awakenedHotline ? 30 : 20);
       G.cameraShake = Math.max(G.cameraShake || 0, awakenedHotline ? 6 : 4);
       if(player.hasBall){
-        player.doPass(returnTarget, true);
+        player.doPass(returnTarget, true, { ignoreLane: true });
         if(this.state === 'pass'){
           this.perfectHoming = true;
           this.planetaryHotline = 'return';
@@ -510,7 +598,7 @@ class Ball {
     this.y = shooter.y + Math.sin(angle) * (PLAYER_R * shooter.size + BALL_R + 3);
     this.z = shooter.nagiCharge > 0 ? 45 : 0; 
     this.vx = Math.cos(angle) * power; this.vy = Math.sin(angle) * power; this.vz = height;
-    this.spin = curve; this.state = 'shot'; this.owner = null; this.lastShooter = shooter; this.shotPower = power; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null;
+    this.spin = curve; this.state = 'shot'; this.owner = null; this.passType = 'ground'; this.lastShooter = shooter; this.shotPower = power; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null;
     shooter.hasBall = false;
     this.lastTouch = shooter; this.lastTouchTeam = shooter.team; this.lastTouchTime = performance.now();
     spawnParticles(shooter.x, shooter.y, isAbility ? (shooter.heroKey ? HEROES[shooter.heroKey].color : RIVALS[shooter.rivalKey].color) : '#ffaa00', 12);
@@ -530,16 +618,11 @@ class Ball {
     addCombo(shooter.team, 'shot', shooter.x, shooter.y);
   }
 
-  pass(passer, target, power){
-    // === LEADING: predict where the target will be ===
-    const d = dist(passer, target);
-    const flightTime = d / Math.max(power, 1);
-    const leadX = target.x + (target.vx || 0) * flightTime * 0.8;
-    const leadY = target.y + (target.vy || 0) * flightTime * 0.8;
-    const angle = angleTo(passer, {x: leadX, y: leadY});
-    this.x = passer.x + Math.cos(angle) * (PLAYER_R * passer.size + BALL_R + 3);
-    this.y = passer.y + Math.sin(angle) * (PLAYER_R * passer.size + BALL_R + 3);
-    this.z = 0; this.vx = Math.cos(angle) * power; this.vy = Math.sin(angle) * power; this.vz = 0; this.spin = 0;
+  pass(passer, target, power, options){
+    const launch = computePassLaunch(passer, target, power, options || {});
+    this.x = launch.x; this.y = launch.y; this.z = launch.z;
+    this.vx = launch.vx; this.vy = launch.vy; this.vz = launch.vz; this.spin = 0;
+    this.passType = launch.passType;
     this.state = 'pass'; this.owner = null; this.passTarget = target; this.uninterceptablePass = false; this.perfectHoming = !!(passer.activeTimer > 0 && passer.heroKey === 'kurona'); this.naruhayaPassTimer = 0; passer.hasBall = false;
     // A pass must start from a clean ball state. Leftover shot flags can make a
     // later Sae pass behave like a shot, bypass interceptions, or spin oddly.
@@ -742,9 +825,7 @@ class Player {
       if(owner && owner.team !== this.team && !owner.isControlImmune()){
         const d = dist(this, owner);
         if(d < PLAYER_R * (this.size + owner.size) + 18){
-          const blocked = owner.activeTimer > 0 || owner.shieldTimer > 0 || owner.receiveImmunity > 0 ||
-            (owner.nagiCharge > 0 && owner.charKey === 'nagi') ||
-            (owner.nagiCharge > 0 && owner.charKey === 'rin' && owner.isAwakened);
+          const blocked = owner.activeTimer > 0 || owner.isDispossessImmune();
           if(!blocked){
             owner.hasBall = false;
             G.ball.beOwnedBy(this);
@@ -1115,14 +1196,9 @@ class Player {
         }
         if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 8){
           let chance = 0.85 - opp.ballControl * 0.05;
+          if(opp.isDispossessImmune()) chance = 0;
           if(opp.activeTimer > 0 && opp.charKey === 'bachira' && opp.isAwakened) chance = 0;
-          if(opp.bachiraBallImmune > 0) chance = 0; // Bachira combo immune
-          if(opp.saeBallImmune > 0) chance = 0; // Sae Divine Destruction combo immune
-          if(opp.charKey === 'barou' && opp.activeTimer > 0) chance = 0; 
-          if(opp.shieldTimer > 0) chance = 0; // Shield blocks tackles 
-          if(opp.receiveImmunity > 0) chance = 0; // Brief immunity after receiving the ball
-          if(opp.nagiCharge > 0 && opp.charKey === 'nagi') chance = 0; // Nagi charge immune
-          if(opp.nagiCharge > 0 && opp.charKey === 'rin' && opp.isAwakened) chance = 0; // Awakened Rin time-freeze charge immune
+          if(opp.charKey === 'barou' && opp.activeTimer > 0) chance = 0;
           if(rng() < chance){
             opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff88', 15);
             this.tackleActive = 0; audio.tackle(); trackTackle(this); addCombo(this.team, 'tackle', this.x, this.y); return;
@@ -1139,7 +1215,7 @@ class Player {
     if(G.storyMode && this.charKey === 'naruhaya' && (this.invisibleTimer > 0 || this.activeTimer > 0) && !this.hasBall){
       for(const opp of G.players){
         if(opp.team === this.team || !opp.hasBall) continue;
-        if(opp.receiveImmunity > 0 || opp.shieldTimer > 0 || opp.isControlImmune()) continue;
+        if(opp.isDispossessImmune()) continue;
         if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 12){
           opp.hasBall = false;
           G.ball.beOwnedBy(this);
@@ -1171,9 +1247,7 @@ class Player {
       if(this.charKey === 'chigiri' || this.heroKey === 'kurona' || this.rivalKey === 'shidou'){
         for(const opp of G.players){
           if(opp.team === this.team || !opp.hasBall) continue;
-          if(opp.nagiCharge > 0 && opp.charKey === 'nagi') continue; // Nagi charge immune
-          if(opp.nagiCharge > 0 && opp.charKey === 'rin' && opp.isAwakened) continue; // Awakened Rin time-freeze charge immune
-          if(opp.receiveImmunity > 0) continue; // Brief immunity after receiving the ball
+          if(opp.isDispossessImmune()) continue;
           if(dist(this, opp) < PLAYER_R * (this.size + opp.size) + 6){ opp.hasBall = false; G.ball.beOwnedBy(this); spawnParticles(this.x, this.y, '#00ff00', 12); break; }
         }
       }
@@ -1247,7 +1321,7 @@ class Player {
   // Trap feint: when a rival tries to steal during Nagi's charge, he dashes away.
   // Awakened chains four fake volleys before queuing the Five Stage Volley.
   nagiFakeVolley(opponent){
-    if(this.heroKey !== 'nagi') return;
+    if(this.charKey !== 'nagi') return;
     if(opponent && !opponent.isControlImmune()){
       opponent.stunTimer = Math.max(opponent.stunTimer, 1.6);
       opponent.slowTimer = Math.max(opponent.slowTimer, 2.0);
@@ -1316,8 +1390,19 @@ class Player {
 
   isControlImmune(){
     // Only awakened Bachira's combo is control-immune. His base ability just
-    // cleanses existing control effects on activation.
-    return this.charKey === 'bachira' && this.isAwakened && (this.bachiraCombo || this.bachiraBallImmune > 0);
+    // cleanses existing control effects on activation. The dedicated ball
+    // immunity timer keeps the combo protected even if awakening expires
+    // while the three-part animation is still running.
+    return this.charKey === 'bachira' && (this.bachiraBallImmune > 0 || (this.isAwakened && this.bachiraCombo));
+  }
+  isDispossessImmune(){
+    // Single source of truth for "this carrier cannot be tackled/robbed".
+    // Every steal path (tackles, dashes, crow defense, copycat, phantom steal)
+    // must respect these timers so an invulnerability never leaks through.
+    return this.receiveImmunity > 0 || this.shieldTimer > 0 ||
+      this.isControlImmune() || this.bachiraBallImmune > 0 || this.saeBallImmune > 0 ||
+      (this.nagiCharge > 0 && this.charKey === 'nagi') ||
+      (this.nagiCharge > 0 && this.charKey === 'rin' && this.isAwakened);
   }
 
   useAbility(){
@@ -1418,7 +1503,7 @@ class Player {
         }
       }
       if(target && this.hasBall){
-        this.doPass(target, true);
+        this.doPass(target, true, { ignoreLane: true });
         G.ball.perfectHoming = true;
         G.ball.planetaryHotline = 'outbound';
         showAbilityNotif(this.isAwakened ? 'APEX HOTLINE!' : 'PLANETARY HOTLINE!', hotlineColor);
@@ -1667,7 +1752,8 @@ class Player {
           // Use the regular pass system: no spin or bouncing, so the ball cannot
           // orbit Shidou or keep spinning after a missed command pass.
           const commandPower = clamp(dist(this, shidou) * 0.03 + 8, 8, 22);
-          G.ball.pass(this, shidou, commandPower);
+          const commandPassType = this.choosePassType(shidou, { power: commandPower });
+          if(commandPassType) G.ball.pass(this, shidou, commandPower, { passType: commandPassType });
         }
       }
       // Epic dribble visual
@@ -1772,11 +1858,7 @@ class Player {
           const d = dist(this, owner);
           if(d < PLAYER_R * (this.size + owner.size) + 30){
             let stealChance = 0.75;
-            if(owner.activeTimer > 0) stealChance = 0;
-            if(owner.shieldTimer > 0) stealChance = 0;
-            if(owner.receiveImmunity > 0) stealChance = 0;
-            if(owner.nagiCharge > 0 && owner.charKey === 'nagi') stealChance = 0; // Nagi charge immune
-            if(owner.nagiCharge > 0 && owner.charKey === 'rin' && owner.isAwakened) stealChance = 0; // Awakened Rin time-freeze charge immune
+            if(owner.activeTimer > 0 || owner.isDispossessImmune()) stealChance = 0;
             if(rng() < stealChance){
               owner.hasBall = false; G.ball.beOwnedBy(this);
               spawnParticles(this.x, this.y, '#b14aed', 20);
@@ -1847,7 +1929,7 @@ class Player {
       // NESS: Uninterceptable pass. Normal resets the receiver's cooldown; awakened grants them the awakening.
       const target = nessTarget;
       const passColor = this.isAwakened ? '#ff00ff' : '#4488ff';
-      this.doPass(target, true);
+      this.doPass(target, true, { ignoreLane: true });
       G.ball.perfectHoming = true;
       G.ball.uninterceptablePass = true;
       spawnParticles(this.x, this.y, passColor, 24);
@@ -1911,7 +1993,7 @@ class Player {
     }
     // === NEW RIVAL ABILITIES ===
     else if(this.rivalKey === 'snuffy'){
-      if(this.hasBall){ const target = this.findBestPassTarget(); if(target){ this.doPass(target, true); G.ball.perfectHoming = true; } }
+      if(this.hasBall){ const target = this.findBestPassTarget(); if(target && this.doPass(target, true, { ignoreLane: true })) G.ball.perfectHoming = true; }
       for(const p of G.players){ if(p.team === this.team && dist(this, p) < 200){ p.slowTimer = 0; p.kuronaSlowTimer = 0; } }
       spawnParticles(this.x, this.y, '#ff4444', 15);
     }
@@ -2177,15 +2259,26 @@ class Player {
       // Nanase: Interceptable pass to Rin PXG that gives 1s shield
       const rinpxg = G.players.find(p => p.team === this.team && p.rivalKey === 'rinpxg');
       if(rinpxg && this.hasBall){
-        // Pass is interceptable (not perfectHoming)
-        const ang = angleTo(this, rinpxg);
         const passPow = 10;
-        G.ball.shoot(this, passPow, ang, 0, 0, true);
-        G.ball.state = 'pass'; G.ball.uninterceptablePass = false; G.ball.passTarget = rinpxg; this.hasBall = false;
-        // Rin PXG gets 1s shield when receiving
-        rinpxg._nanaseShieldPending = true;
-        spawnParticles(this.x, this.y, '#88ccaa', 15);
-        showAbilityNotif(this.isAwakened ? 'PERFECT SHIELD PASS!' : 'SHIELD PASS!', '#88ccaa');
+        // Read the passing lane first: go over a defender with a lob when the
+        // ground lane is blocked, and hold the ball if no lane is clean.
+        const passType = this.choosePassType(rinpxg, { power: passPow });
+        if(passType === 'lofted'){
+          G.ball.pass(this, rinpxg, passPow, { passType: 'lofted' });
+        } else if(passType === 'ground'){
+          // Pass is interceptable (not perfectHoming)
+          const ang = angleTo(this, rinpxg);
+          G.ball.shoot(this, passPow, ang, 0, 0, true);
+          G.ball.state = 'pass'; G.ball.passType = 'ground'; G.ball.uninterceptablePass = false; G.ball.passTarget = rinpxg; this.hasBall = false;
+        }
+        if(passType){
+          // Rin PXG gets 1s shield when receiving
+          rinpxg._nanaseShieldPending = true;
+          spawnParticles(this.x, this.y, '#88ccaa', 15);
+          showAbilityNotif(this.isAwakened ? 'PERFECT SHIELD PASS!' : 'SHIELD PASS!', '#88ccaa');
+        } else {
+          showAbilityNotif('LANE BLOCKED!', '#88ccaa');
+        }
       } else {
         spawnParticles(this.x, this.y, '#88ccaa', 10);
         showAbilityNotif('SHIELD PASS!', '#88ccaa');
@@ -2488,19 +2581,108 @@ class Player {
     }
   }
 
-  doPass(targetPlayer, ignoreCooldown){
+  getPassPower(target){
+    // Goalkeepers need a longer clearance to reach midfield; field players
+    // keep the shorter passing cap so build-up play stays controlled.
+    const maxPower = this.type === 'goalkeeper' ? 16 : 12;
+    return clamp(dist(this, target) * 0.08 + 4, 4, maxPower) * (this.passPower || 1);
+  }
+  analyzePassLane(target, options){
+    if(!target) return { blocked: true, passType: 'ground', threat: null };
+    const opts = options || {};
+    const passType = opts.passType === 'lofted' ? 'lofted' : 'ground';
+    const power = opts.power != null ? opts.power : this.getPassPower(target);
+    const launch = computePassLaunch(this, target, power, { passType, arcFrames: opts.arcFrames });
+    const opponents = (G.players || []).filter(opp =>
+      opp && opp !== this && opp !== target && opp.team !== this.team
+    );
+    if(!opponents.length) return { blocked: false, passType, threat: null };
+    let bx = launch.x, by = launch.y, bz = launch.z;
+    let vx = launch.vx, vy = launch.vy, vz = launch.vz;
+    const receiveRadius = PLAYER_R * (target.size || 1) + BALL_R + 14;
+    const maxFrames = passType === 'lofted' ? launch.frames + 4 : 260;
+    for(let frame = 1; frame <= maxFrames; frame++){
+      const prevX = bx, prevY = by;
+      bx += vx; by += vy; bz += vz;
+      if(bz > 0) vz -= PASS_GRAVITY_STEP;
+      if(bz <= 0){ bz = 0; if(vz < 0){ vz = -vz * 0.45; if(Math.abs(vz) < 0.5) vz = 0; } }
+      // Mirror Ball.update's gentle homing so the evaluated path matches the
+      // one the pass will actually travel.
+      const targetDist = Math.hypot(target.x - bx, target.y - by);
+      if(targetDist > 20 && targetDist < 400){
+        const speed = Math.hypot(vx, vy);
+        if(speed > 0.5){
+          const desiredAng = Math.atan2(target.y - by, target.x - bx);
+          const curAng = Math.atan2(vy, vx);
+          let angDiff = desiredAng - curAng;
+          while(angDiff > Math.PI) angDiff -= Math.PI * 2;
+          while(angDiff < -Math.PI) angDiff += Math.PI * 2;
+          const newAng = curAng + angDiff * 0.06;
+          vx = Math.cos(newAng) * speed; vy = Math.sin(newAng) * speed;
+        }
+      }
+      const friction = bz > 0.5 ? PASS_AIR_FRICTION : PASS_GROUND_FRICTION;
+      vx *= friction; vy *= friction;
+      // The receiver is checked before interceptions in Ball.update, so a
+      // defender marking him tightly does not block a pass he can claim first.
+      const targetHit = targetDist < receiveRadius ||
+        pointToSegmentDistance(target.x, target.y, prevX, prevY, bx, by) < receiveRadius;
+      if(targetHit && bz < 12) return { blocked: false, passType, threat: null, frame };
+      for(const opp of opponents){
+        const profile = getPassInterceptProfile(opp);
+        if(!profile || bz >= profile.maxZ) continue;
+        const d = Math.hypot(opp.x - bx, opp.y - by);
+        if(d < profile.reach + PASS_LANE_MARGIN){
+          return {
+            blocked: true,
+            passType,
+            frame,
+            threat: {
+              opponent: opp,
+              distance: d,
+              reach: profile.reach,
+              margin: profile.reach + PASS_LANE_MARGIN - d
+            }
+          };
+        }
+      }
+      if(passType === 'lofted'){
+        if(frame >= launch.frames) break;
+      } else {
+        const dLead = Math.hypot(launch.leadX - bx, launch.leadY - by);
+        if(dLead < 12 || Math.hypot(vx, vy) < 0.05) break;
+      }
+    }
+    return { blocked: false, passType, threat: null };
+  }
+  isPassLaneBlocked(target, passType, options){
+    return this.analyzePassLane(target, Object.assign({}, options || {}, { passType: passType || 'ground' })).blocked;
+  }
+  choosePassType(target, options){
+    const opts = options || {};
+    if(!this.isPassLaneBlocked(target, 'ground', opts)) return 'ground';
+    if(!this.isPassLaneBlocked(target, 'lofted', opts)) return 'lofted';
+    return null;
+  }
+  doPass(targetPlayer, ignoreCooldown, options){
     if(!this.hasBall || !targetPlayer || targetPlayer === this || targetPlayer.team !== this.team) return false;
     if(G.ball.owner !== this || G.ball.state !== 'owned') return false;
     // A short cooldown stops pass spam and gives the possession change a beat
     // to read. Ability passes that must chain (hotline returns, special passes)
     // opt out so the hero kits keep working.
     if(this.passCd > 0 && !ignoreCooldown) return false;
-    // Goalkeepers need a longer clearance to reach midfield; field players
-    // keep the shorter passing cap so build-up play stays controlled.
-    const maxPower = this.type === 'goalkeeper' ? 16 : 12;
-    const passPower = clamp(dist(this, targetPlayer) * 0.08 + 4, 4, maxPower) * this.passPower;
+    const opts = options || {};
+    let passType = opts.passType === 'lofted' ? 'lofted' : 'ground';
+    if(!opts.passType && !opts.ignoreLane){
+      passType = this.choosePassType(targetPlayer, { power: opts.power });
+      // Neither a ground pass nor a lofted pass has a clean lane: hold the
+      // ball and let the AI dribble or look for another option.
+      if(!passType) return false;
+    }
+    const passPower = opts.power != null ? opts.power : this.getPassPower(targetPlayer);
     this.passCd = PASS_COOLDOWN;
-    G.ball.pass(this, targetPlayer, passPower);
+    this.lastPassType = passType;
+    G.ball.pass(this, targetPlayer, passPower, { passType, arcFrames: opts.arcFrames });
     return true;
   }
   findBestPassTarget(){
@@ -2508,6 +2690,12 @@ class Player {
     let best = null, bestScore = -Infinity; const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
     for(const m of mates){
       const d = dist(this, m); if(d < 40 || d > 550) continue;
+      let lanePenalty = 0;
+      if(this.isPassLaneBlocked(m, 'ground')){
+        // A blocked ground lane can still be played over the defenders.
+        if(this.isPassLaneBlocked(m, 'lofted')) continue;
+        lanePenalty = 6;
+      }
       const dirToMate = normalize({x:m.x-this.x, y:m.y-this.y});
       const dirToGoal = normalize({x:goalX-this.x, y:FIELD.y+FIELD.h/2-this.y});
       const alignment = dirToMate.x * dirToGoal.x + dirToMate.y * dirToGoal.y;
@@ -2516,6 +2704,7 @@ class Player {
       for(const opp of G.players){ if(opp.team === this.team) continue; if(dist(m, opp) < 55) score -= 5; }
       if(this.charKey === 'isagi' || this.heroKey === 'hiori') score += 5;
       if(this.rivalKey === 'sae') score += 5;
+      score -= lanePenalty;
       if(score > bestScore){ bestScore = score; best = m; }
     }
     return best;

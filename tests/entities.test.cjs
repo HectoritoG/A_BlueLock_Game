@@ -123,6 +123,96 @@ test('a player cannot pass twice inside the one second cooldown', () => {
   assert.equal(passer.doPass(target), true);
 });
 
+test('Bachira awakened immunity blocks steals from every rival steal path', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const bachira = new Player(600, 400, 'blue', 'hero', 'bachira', 'MID');
+  const shidou = new Player(900, 400, 'red', 'hero', 'shidou', 'FWD');
+  const reo = new Player(900, 600, 'red', 'hero', 'reo', 'MID');
+  const karasu = new Player(900, 700, 'red', 'hero', 'karasu', 'MID');
+  runtime.G.players = [bachira, shidou, reo, karasu];
+  ball.owner = bachira; ball.state = 'owned'; bachira.hasBall = true;
+  bachira.isAwakened = true;
+
+  assert.equal(bachira.useAbility(), true);
+  assert.ok(bachira.bachiraBallImmune > 0);
+  assert.equal(bachira.isDispossessImmune(), true);
+  assert.equal(bachira.hasBall, true, 'the initial push must not knock the ball loose');
+
+  // Shidou's active dash is a contact steal that used to bypass Bachira's immunity.
+  shidou.useAbility();
+  shidou.x = bachira.x + 20; shidou.y = bachira.y;
+  shidou.update(1 / 60);
+  assert.equal(ball.owner, bachira, 'Shidou active dash must not steal through Bachira immunity');
+
+  // Late in the 3s combo only the dedicated immunity timer remains (activeTimer expired).
+  bachira.activeTimer = 0;
+  bachira.bachiraBallImmune = 0.4;
+
+  reo.x = bachira.x + 20; reo.y = bachira.y;
+  reo.useAbility();
+  assert.equal(ball.owner, bachira, 'Reo copycat must respect Bachira ball immunity');
+
+  karasu.x = bachira.x + 15; karasu.y = bachira.y;
+  karasu.useAbility();
+  karasu.update(1 / 60);
+  assert.equal(ball.owner, bachira, 'Karasu crow defense must respect Bachira ball immunity');
+});
+
+test('carrier shields block active dash steals', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const carrier = new Player(600, 400, 'blue', 'hero', 'kunigami', 'FWD');
+  const shidou = new Player(620, 400, 'red', 'hero', 'shidou', 'FWD');
+  runtime.G.players = [carrier, shidou];
+  ball.owner = carrier; ball.state = 'owned'; carrier.hasBall = true;
+  carrier.shieldTimer = 2.0;
+
+  shidou.useAbility();
+  shidou.update(1 / 60);
+  assert.equal(ball.owner, carrier, 'Shidou must not steal through a shield');
+});
+
+test('Nagi charge immunity blocks story Naruhaya phantom steals', () => {
+  const runtime = createRuntime();
+  runtime.G.storyMode = true;
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const nagi = new Player(600, 400, 'blue', 'hero', 'nagi', 'FWD');
+  const naruhaya = new Player(620, 400, 'red', 'hero', 'naruhaya', 'MID');
+  runtime.G.players = [nagi, naruhaya];
+  ball.owner = nagi; ball.state = 'owned'; nagi.hasBall = true;
+
+  assert.equal(nagi.useAbility(), true);
+  assert.ok(nagi.nagiCharge > 0);
+  assert.equal(naruhaya.useAbility(), true);
+  assert.ok(naruhaya.invisibleTimer > 0);
+  naruhaya.update(1 / 60);
+  assert.equal(ball.owner, nagi, 'Naruhaya must not steal from Nagi during the Trap charge');
+});
+
+test('red-team Nagi also performs the fake volley against a stealing rival', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const nagi = new Player(600, 400, 'red', 'hero', 'nagi', 'FWD');
+  const defender = new Player(615, 400, 'blue', 'hero', 'isagi', 'DEF');
+  runtime.G.players = [nagi, defender];
+  ball.owner = nagi; ball.state = 'owned'; nagi.hasBall = true;
+
+  assert.equal(nagi.useAbility(), true);
+  assert.ok(nagi.nagiCharge > 0);
+  nagi.update(1 / 60);
+  assert.equal(nagi.nagiCharge, 0, 'rival Nagi must trigger the fake volley too');
+  assert.ok(defender.stunTimer > 0);
+});
+
 test('winning the ball grants a grace period before it can be stolen back', () => {
   const runtime = createRuntime();
   const { Ball, Player } = createEntityClasses(runtime);
@@ -849,4 +939,137 @@ test('Hayate Read Intercept claims nearby passes only in story mode', () => {
   assert.equal(normalHayate.interceptActive, 0, 'normal Hayate must not arm the read window');
   normalBall.update(1 / 60);
   assert.notEqual(normalBall.owner, normalHayate, 'normal Hayate must not claim passes with a story read');
+});
+
+test('NPC pass selection avoids a blocked lane and prefers an open teammate', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const blockedMate = new Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  const openMate = new Player(500, 620, 'blue', 'hero', 'nagi', 'FWD');
+  const defender = new Player(300, 400, 'red', 'hero', 'aiku', 'DEF');
+  runtime.G.players = [passer, blockedMate, openMate, defender];
+  ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+
+  assert.equal(passer.isPassLaneBlocked(blockedMate, 'ground'), true, 'the defender is in the direct lane');
+  assert.equal(passer.choosePassType(blockedMate), 'lofted', 'a blocked ground lane can be cleared with a lob');
+  assert.equal(passer.findBestPassTarget(), openMate, 'the open teammate must be preferred over a blocked lane');
+});
+
+test('NPC lofts a pass over a defender in the ground lane', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const target = new Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  const defender = new Player(300, 400, 'red', 'hero', 'aiku', 'DEF');
+  runtime.G.players = [passer, target, defender];
+  ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+
+  assert.equal(passer.isPassLaneBlocked(target, 'ground'), true);
+  assert.equal(passer.isPassLaneBlocked(target, 'lofted'), false);
+  assert.equal(passer.doPass(target), true);
+  assert.equal(ball.passType, 'lofted');
+  assert.ok(ball.vz > 0, 'the lofted pass must leave the ground');
+
+  let maxZ = 0;
+  for (let i = 0; i < 240 && !ball.owner; i++) {
+    ball.update(1 / 60);
+    maxZ = Math.max(maxZ, ball.z);
+    assert.notEqual(ball.owner, defender, 'the lane defender must not intercept the lofted pass');
+  }
+  assert.ok(maxZ > 10, 'the ball must arc above ground interception height');
+  assert.equal(ball.owner, target, 'the receiver must claim the lofted pass');
+});
+
+test('NPC holds the ball when both the ground and lofted lanes are blocked', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const target = new Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  const marker = new Player(130, 400, 'red', 'hero', 'sae', 'DEF');
+  const defender = new Player(300, 400, 'red', 'hero', 'aiku', 'DEF');
+  runtime.G.players = [passer, target, marker, defender];
+  ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+
+  assert.equal(passer.isPassLaneBlocked(target, 'ground'), true);
+  assert.equal(passer.isPassLaneBlocked(target, 'lofted'), true, 'a marker on the passer stops a lob from clearing');
+  assert.equal(passer.findBestPassTarget(), null);
+  assert.equal(passer.doPass(target), false);
+  assert.equal(passer.hasBall, true);
+  assert.equal(passer.passCd, 0, 'a refused pass must not consume the cooldown');
+  assert.equal(ball.state, 'owned');
+});
+
+test('stunned or frozen defenders do not block a pass lane', () => {
+  for (const effect of ['stunTimer', 'freezeTimer']) {
+    const runtime = createRuntime();
+    const { Ball, Player } = createEntityClasses(runtime);
+    const ball = new Ball();
+    runtime.G.ball = ball;
+    const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+    const target = new Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+    const defender = new Player(300, 400, 'red', 'hero', 'aiku', 'DEF');
+    defender[effect] = 1;
+    runtime.G.players = [passer, target, defender];
+    ball.owner = passer; ball.state = 'owned'; passer.hasBall = true;
+
+    assert.equal(passer.isPassLaneBlocked(target, 'ground'), false, effect + ' defender is not a lane threat');
+    assert.equal(passer.doPass(target), true);
+    assert.equal(ball.passType, 'ground');
+  }
+});
+
+test('story Aryu and Hayate aerial pass lanes stay gated to story mode', () => {
+  const storyRuntime = createRuntime();
+  storyRuntime.G.storyMode = true;
+  const Story = createEntityClasses(storyRuntime);
+  const storyBall = new Story.Ball();
+  storyRuntime.G.ball = storyBall;
+  const storyPasser = new Story.Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const storyTarget = new Story.Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  const storyAryu = new Story.Player(300, 460, 'red', 'hero', 'aryu', 'DEF');
+  storyRuntime.G.players = [storyPasser, storyTarget, storyAryu];
+  storyBall.owner = storyPasser; storyBall.state = 'owned'; storyPasser.hasBall = true;
+
+  assert.equal(storyPasser.isPassLaneBlocked(storyTarget, 'ground'), true, 'story Aryu has his long aerial reach');
+  assert.equal(storyPasser.choosePassType(storyTarget), 'lofted', 'a high lob clears story Aryu reach');
+  assert.equal(storyPasser.doPass(storyTarget), true);
+  assert.equal(storyBall.passType, 'lofted');
+
+  const storyHayateRuntime = createRuntime();
+  storyHayateRuntime.G.storyMode = true;
+  const StoryHayate = createEntityClasses(storyHayateRuntime);
+  const hayateBall = new StoryHayate.Ball();
+  storyHayateRuntime.G.ball = hayateBall;
+  const hayatePasser = new StoryHayate.Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const hayateTarget = new StoryHayate.Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  const hayate = new StoryHayate.Player(300, 460, 'red', 'hero', 'hayate', 'DEF');
+  storyHayateRuntime.G.players = [hayatePasser, hayateTarget, hayate];
+  hayateBall.owner = hayatePasser; hayateBall.state = 'owned'; hayatePasser.hasBall = true;
+  assert.equal(hayate.useAbility(), true);
+  assert.ok(hayate.interceptActive > 0);
+  assert.equal(hayatePasser.isPassLaneBlocked(hayateTarget, 'ground'), true, 'active Hayate read blocks the lane');
+
+  const normalRuntime = createRuntime();
+  const Normal = createEntityClasses(normalRuntime);
+  const normalBall = new Normal.Ball();
+  normalRuntime.G.ball = normalBall;
+  const normalPasser = new Normal.Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const normalTarget = new Normal.Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  const normalAryu = new Normal.Player(300, 460, 'red', 'hero', 'aryu', 'DEF');
+  const normalHayate = new Normal.Player(320, 460, 'red', 'hero', 'hayate', 'DEF');
+  normalRuntime.G.players = [normalPasser, normalTarget, normalAryu, normalHayate];
+  normalBall.owner = normalPasser; normalBall.state = 'owned'; normalPasser.hasBall = true;
+  normalHayate.useAbility();
+
+  assert.equal(normalPasser.isPassLaneBlocked(normalTarget, 'ground'), false,
+    'normal mode keeps the base pass interception reach');
+  assert.equal(normalPasser.doPass(normalTarget), true);
+  assert.equal(normalBall.passType, 'ground');
 });
