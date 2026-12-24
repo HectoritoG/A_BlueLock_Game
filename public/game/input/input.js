@@ -239,12 +239,18 @@
         }
       }
 
-      function mobileShootStart() {
+      function mobilePrimaryStart() {
         if (isBlocked()) return;
-        if (sendRemote('shootStart')) return;
         const p = getActivePlayer();
         if (!p || p.kiyoraSpinTimer > 0) return;
-        if (p.hasBall && p.nagiCharge <= 0) p.startShotCharge();
+        if (p.hasBall) {
+          if (sendRemote('shootStart')) return;
+          if (p.nagiCharge <= 0) p.startShotCharge();
+        } else {
+          if (sendRemote('tackle')) return;
+          p.cancelShotCharge();
+          p.tackle();
+        }
       }
 
       function mobileShootRelease() {
@@ -254,19 +260,33 @@
           if (p) p.cancelShotCharge();
           return;
         }
-        if (sendRemote('shootRelease')) return;
         const p = getActivePlayer();
+        if (isRemote()) {
+          if (p && p.hasBall) sendRemote('shootRelease');
+          return;
+        }
         if (!p) return;
         if (p.shotCharging) p.releaseShotCharge();
       }
 
       function mobileAbility() {
         if (isBlocked()) return;
-        if (sendRemote('ability')) return;
         const p = getActivePlayer();
         if (!p || p.kiyoraSpinTimer > 0) return;
+        const shouldAutoAwaken = p.awakening >= 100 && !p.isAwakened;
+        if (isRemote()) {
+          if (shouldAutoAwaken) sendRemote('awaken');
+          sendRemote('ability');
+          return;
+        }
         p.cancelShotCharge();
-        if (p.nagiCharge <= 0) p.useAbility();
+        if (p.nagiCharge > 0) return;
+        // Automatically trigger Awakening first if charged so the active
+        // ability fires in its empowered Awakened version.
+        if (shouldAutoAwaken && actions.grantAwakening) {
+          actions.grantAwakening(p);
+        }
+        p.useAbility();
       }
 
       function mobileTackle() {
@@ -315,7 +335,7 @@
         registry.on(shootBtn, 'touchstart', e => {
           e.preventDefault();
           if (shootBtn.classList) shootBtn.classList.add('pressed');
-          mobileShootStart();
+          mobilePrimaryStart();
         }, { passive: false });
         registry.on(shootBtn, 'touchend', e => {
           e.preventDefault();
@@ -341,27 +361,87 @@
         }, { passive: false });
       }
 
+      function setBtnVisual(el, iconText, labelText, pct) {
+        if (!el) return;
+        if (el.style && typeof el.style.setProperty === 'function' && pct != null) {
+          el.style.setProperty('--cd-pct', pct.toFixed(0) + '%');
+        }
+        if (typeof el.querySelector === 'function') {
+          const iconEl = el.querySelector('.m-btn-icon');
+          const labelEl = el.querySelector('.m-btn-label');
+          if (iconEl && iconEl.textContent !== iconText) iconEl.textContent = iconText;
+          if (labelEl && labelEl.textContent !== labelText) labelEl.textContent = labelText;
+        }
+      }
+
+      function toggleCls(el, cls, active) {
+        if (!el || !el.classList || typeof el.classList.toggle !== 'function') return;
+        el.classList.toggle(cls, !!active);
+      }
+
       const interval = setInterval(() => {
         if (!G.gameRunning) return;
         const p = getActivePlayer();
         if (!p) return;
         const h = p.heroKey ? HEROES[p.heroKey] : (p.rivalKey ? RIVALS[p.rivalKey] : null);
         if (!h) return;
+
+        // 1. Primary context button: Disparo (with ball) / Tackle (without ball)
+        const primary = doc.getElementById('btnShoot');
+        if (primary) {
+          if (p.hasBall) {
+            toggleCls(primary, 'mode-tackle', false);
+            toggleCls(primary, 'cooling', false);
+            toggleCls(primary, 'ready', true);
+            setBtnVisual(primary, '⚽', 'DISPARO', 100);
+          } else {
+            const maxTackleCd = 3.1;
+            const tackleReady = !(p.tackleCd > 0);
+            const tPct = tackleReady ? 100 : Math.max(0, Math.min(100, (1 - p.tackleCd / maxTackleCd) * 100));
+            toggleCls(primary, 'mode-tackle', true);
+            toggleCls(primary, 'cooling', !tackleReady);
+            toggleCls(primary, 'ready', tackleReady);
+            setBtnVisual(primary, '🛡️', tackleReady ? 'TACKLE' : Math.ceil(p.tackleCd) + 's', tPct);
+          }
+        }
+
+        // 2. Smart Ability + Auto-Awakening button
         const ability = doc.getElementById('btnAbility');
         if (ability) {
-          const cd = p.activeCd > 0 ? (p.activeCd / (p.activeMaxCd || h.activeCooldown)) : 0;
-          ability.style.opacity = cd > 0 ? '0.4' : '1';
-          ability.style.borderColor = cd > 0 ? 'rgba(255,215,0,.3)' : 'rgba(255,215,0,.6)';
+          const maxCd = p.activeMaxCd || h.activeCooldown || 8;
+          const abilityReady = !(p.activeCd > 0);
+          const cdPct = abilityReady ? 100 : Math.max(0, Math.min(100, (1 - p.activeCd / maxCd) * 100));
+          const awakenReady = p.awakening >= 100 && !p.isAwakened;
+          toggleCls(ability, 'awaken-ready', awakenReady);
+          toggleCls(ability, 'awakened', !!p.isAwakened);
+          toggleCls(ability, 'ready', abilityReady && !awakenReady);
+          toggleCls(ability, 'cooling', !abilityReady && !awakenReady);
+          if (awakenReady) {
+            setBtnVisual(ability, '🔮', 'ULTI+E', 100);
+          } else if (!abilityReady) {
+            setBtnVisual(ability, '⚡', Math.ceil(p.activeCd) + 's', cdPct);
+          } else if (p.isAwakened) {
+            setBtnVisual(ability, '⚡', 'PODER+', 100);
+          } else {
+            setBtnVisual(ability, '⚡', 'LISTA', 100);
+          }
         }
-        const tackle = doc.getElementById('btnTackle');
-        if (tackle) tackle.style.opacity = p.tackleCd > 0 ? '0.4' : '1';
-        const awaken = doc.getElementById('btnAwaken');
-        if (awaken) {
-          const ready = p.awakening >= 100 || p.isAwakened;
-          awaken.style.opacity = ready ? '1' : '0.5';
-          awaken.style.boxShadow = ready ? '0 0 15px rgba(255,0,255,.6)' : 'none';
+
+        // 3. Pass / Call-for-pass context button
+        const passBtn = doc.getElementById('btnPass');
+        if (passBtn) {
+          if (p.hasBall) {
+            toggleCls(passBtn, 'ready', true);
+            toggleCls(passBtn, 'cooling', false);
+            setBtnVisual(passBtn, '🦶', 'PASE', 100);
+          } else {
+            const mateHasBall = (G.players || []).some(m => m.team === p.team && m.hasBall && dist(m, p) > 40 && dist(m, p) < 550);
+            toggleCls(passBtn, 'ready', mateHasBall);
+            toggleCls(passBtn, 'cooling', !mateHasBall);
+            setBtnVisual(passBtn, '✋', 'PEDIR', mateHasBall ? 100 : 35);
+          }
         }
-      }, 150);
+      }, 100);
       registry.addCleanup(() => clearInterval(interval));
     }
 

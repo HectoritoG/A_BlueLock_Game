@@ -168,8 +168,9 @@
         tag.style.background = o.team === 'blue' ? '#00d9ff' : '#ff2e63';
         tag.style.color = '#000';
         tag.style.opacity = '1';
-        const sx = o.x - camera.x;
-        const sy = o.y - camera.y - 45;
+        const sc = camera.scale || 1;
+        const sx = (o.x - camera.x) * sc;
+        const sy = (o.y - camera.y - 45) * sc;
         tag.style.left = sx + 'px';
         tag.style.top = sy + 'px';
         tag.style.transform = 'translateX(-50%)';

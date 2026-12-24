@@ -331,6 +331,6 @@ test('bluelock.html script and stylesheet cache-busting version is consistent', 
   const styleVersions = [...html.matchAll(/<link rel="stylesheet" href="\.\/game\/[^"]+\?v=([^"]+)">/g)].map(m => m[1]);
   assert.ok(scriptVersions.length > 15, 'expected the game scripts to be versioned');
   assert.ok(styleVersions.length >= 1, 'expected the game stylesheet to be versioned');
-  assert.deepEqual([...new Set([...scriptVersions, ...styleVersions])], ['20261223f']);
-  assert.match(html, /<span id="roomBuildLabel">20261223f<\/span>/);
+  assert.deepEqual([...new Set([...scriptVersions, ...styleVersions])], ['20261223g']);
+  assert.match(html, /<span id="roomBuildLabel">20261223g<\/span>/);
 });

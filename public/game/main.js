@@ -61,7 +61,8 @@
     getMVP,
     camera: {
       get x() { return camX; },
-      get y() { return camY; }
+      get y() { return camY; },
+      get scale() { return GAME_SCALE; }
     }
   });
   const {
@@ -345,7 +346,7 @@
     el.textContent = text;
     el.style.color = color;
     el.style.fontSize = (size || 18) + 'px';
-    const sx = worldX - camX, sy = worldY - camY;
+    const sx = (worldX - camX) * GAME_SCALE, sy = (worldY - camY) * GAME_SCALE;
     el.style.left = sx + 'px'; el.style.top = sy + 'px';
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 1500);
@@ -403,6 +404,8 @@
     document.getElementById('btnMobilePause').classList.remove('active');
     const fsMobileBtn = document.getElementById('btnMobileFullscreen');
     if(fsMobileBtn) fsMobileBtn.classList.remove('active');
+    const swMobileBtn = document.getElementById('btnSwitch');
+    if(swMobileBtn) swMobileBtn.classList.remove('active');
     location.reload();
   }
   
@@ -471,12 +474,12 @@
     const viewW = W / GAME_SCALE, viewH = H / GAME_SCALE;
     let targetX = activePlayer.x - viewW/2;
     let targetY = activePlayer.y - viewH/2;
-    const lookAhead = 300;
+    const lookAhead = G.isMobile ? 160 : 300;
     targetX += Math.cos(activePlayer.facingAngle) * lookAhead;
     targetX = clamp(targetX, FIELD.x - 60, FIELD.x + FIELD.w - viewW + 60);
     targetY = clamp(targetY, FIELD.y - 40, FIELD.y + FIELD.h - viewH + 40);
     if(FIELD.h < viewH){ targetY = FIELD.y + FIELD.h/2 - viewH/2; }
-    const cameraSmooth = G.netMode === 'guest' ? 0.12 : 0.08;
+    const cameraSmooth = (G.netMode === 'guest' || G.isMobile) ? 0.14 : 0.08;
     camX = lerp(camX, targetX, cameraSmooth);
     camY = lerp(camY, targetY, cameraSmooth);
   }
@@ -1146,10 +1149,13 @@
       updatePossessionBar();
     }
     ctx.save();
-    // Apply game scale (zoom out on mobile)
+    // Always clear the entire physical canvas before scaling/shaking so zoomed-out
+    // mobile viewports never leave smeared frames along the bottom or right edges.
+    ctx.fillStyle = '#0a1e12';
+    ctx.fillRect(0, 0, W, H);
+    // Apply game scale (zoom out on mobile to match PC/laptop FOV without shifting origin)
     if(GAME_SCALE !== 1.0){
       ctx.scale(GAME_SCALE, GAME_SCALE);
-      ctx.translate(-(W * (1/GAME_SCALE - 1) / 2), -(H * (1/GAME_SCALE - 1) / 2));
     }
     if(G.cameraShake > 0 && !G.paused){ ctx.translate((visualRng() - 0.5) * G.cameraShake, (visualRng() - 0.5) * G.cameraShake); }
     drawField(); drawParticles();
@@ -1241,11 +1247,15 @@
       document.getElementById('btnMobilePause').classList.add('active');
       const fsMobileBtn = document.getElementById('btnMobileFullscreen');
       if(fsMobileBtn) fsMobileBtn.classList.toggle('active', isFullscreenSupported());
+      const swMobileBtn = document.getElementById('btnSwitch');
+      if(swMobileBtn) swMobileBtn.classList.add('active');
     } else {
       document.getElementById('mobileControls').classList.remove('active');
       document.getElementById('btnMobilePause').classList.remove('active');
       const fsMobileBtn = document.getElementById('btnMobileFullscreen');
       if(fsMobileBtn) fsMobileBtn.classList.remove('active');
+      const swMobileBtn = document.getElementById('btnSwitch');
+      if(swMobileBtn) swMobileBtn.classList.remove('active');
     }
     document.getElementById('statsPanel').classList.remove('show');
     document.getElementById('pauseScreen').classList.remove('show');
@@ -1564,11 +1574,10 @@
     W = Math.round((vv && vv.width) ? vv.width : window.innerWidth);
     H = Math.round((vv && vv.height) ? vv.height : window.innerHeight);
     canvas.width = W; canvas.height = H;
-    // Mobile: zoom out camera using both width and height (critical for short landscape phones)
+    // Mobile: match PC/laptop field of view (~1480x860 world units so the full
+    // 800px pitch height and wide tactical view fit comfortably in landscape).
     if(G.isMobile){
-      const scaleW = W < 500 ? 0.52 : (W < 768 ? 0.66 : 0.78);
-      const scaleH = H < 450 ? 0.58 : (H < 600 ? 0.68 : 0.82);
-      GAME_SCALE = Math.min(scaleW, scaleH);
+      GAME_SCALE = clamp(Math.min(W / 1480, H / 860), 0.42, 1.0);
     } else {
       GAME_SCALE = 1.0;
     }
@@ -1775,7 +1784,8 @@
     charImages: CHAR_IMAGES,
     camera: {
       get x() { return camX; },
-      get y() { return camY; }
+      get y() { return camY; },
+      get scale() { return GAME_SCALE; }
     },
     viewport: {
       get w() { return W; },

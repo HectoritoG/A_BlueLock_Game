@@ -239,3 +239,77 @@ test('mobile joystick sets 360-degree analog vector and resets on touchcancel', 
 
   cleanup();
 });
+
+test('mobile primary button switches between shoot and tackle, and ability auto-triggers awakening', () => {
+  function makeEmitter(extra) {
+    const handlers = {};
+    return Object.assign({
+      handlers,
+      addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+      removeEventListener(type, fn) { handlers[type] = (handlers[type] || []).filter(h => h !== fn); },
+      emit(type, ev) { for (const fn of (handlers[type] || [])) fn(ev); }
+    }, extra || {});
+  }
+  const btnShoot = makeEmitter();
+  const btnAbility = makeEmitter();
+  const canvas = makeEmitter();
+  const doc = makeEmitter({
+    getElementById(id) {
+      if (id === 'btnShoot') return btnShoot;
+      if (id === 'btnAbility') return btnAbility;
+      return null;
+    }
+  });
+  const win = makeEmitter();
+  const order = [];
+  const player = createPlayer({
+    hasBall: false,
+    awakening: 100,
+    isAwakened: false,
+    useAbility() {
+      this.used++;
+      order.push(this.isAwakened ? 'ability:awakened' : 'ability:normal');
+    }
+  });
+  const input = createInput({
+    G: { gameRunning: true, paused: false, players: [] },
+    keys: {},
+    isMobile: true,
+    getActivePlayer: () => player,
+    dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
+    HEROES: {},
+    RIVALS: {},
+    canvas,
+    actions: {
+      grantAwakening(p) {
+        p.isAwakened = true;
+        p.awakening = 0;
+        order.push('awaken');
+      }
+    },
+    window: win,
+    document: doc
+  });
+
+  const cleanup = input.setup();
+
+  // Without ball: primary button performs tackle
+  btnShoot.emit('touchstart', { preventDefault() {} });
+  btnShoot.emit('touchend', { preventDefault() {} });
+  assert.equal(player.tackled, 1);
+  assert.equal(player.started, 0);
+
+  // With ball: primary button charges and releases shot
+  player.hasBall = true;
+  btnShoot.emit('touchstart', { preventDefault() {} });
+  btnShoot.emit('touchend', { preventDefault() {} });
+  assert.equal(player.started, 1);
+  assert.equal(player.released, 1);
+
+  // Ability button auto-activates Awakening first so ability fires awakened
+  btnAbility.emit('touchstart', { preventDefault() {} });
+  assert.deepEqual(order, ['awaken', 'ability:awakened']);
+  assert.equal(player.used, 1);
+
+  cleanup();
+});

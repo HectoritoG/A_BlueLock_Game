@@ -14,7 +14,7 @@
 <link rel="icon" type="image/jpeg" href="characters/isagi.jpg">
 <link rel="apple-touch-icon" href="characters/isagi.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./game/styles/bluelock.css?v=20261223f">
+<link rel="stylesheet" href="./game/styles/bluelock.css?v=20261223g">
 </head>
 <body>
 
@@ -137,7 +137,7 @@
       <button id="roomHostTab" class="room-tab active" data-mode="host">Crear sala</button>
       <button id="roomJoinTab" class="room-tab" data-mode="join">Unirse</button>
     </div>
-    <div class="room-build">build <span id="roomBuildLabel">20261223f</span></div>
+    <div class="room-build">build <span id="roomBuildLabel">20261223g</span></div>
 
     <div id="roomHostPanel" class="room-panel">
       <div class="room-row">
@@ -317,53 +317,47 @@
 
 <div id="mobileControls">
   <div id="joystickArea"><div id="joystickBase"></div><div id="joystickKnob"></div></div>
-  <div class="m-btn-group">
-    <div class="m-btn-row">
-      <div id="btnShoot" class="m-btn"><span class="m-btn-icon">⚽</span><span class="m-btn-label">Disparo</span></div>
-      <div id="btnPass" class="m-btn"><span class="m-btn-icon">🦶</span><span class="m-btn-label">Pase</span></div>
-    </div>
-    <div class="m-btn-row">
-      <div id="btnAbility" class="m-btn"><span class="m-btn-icon">⚡</span><span class="m-btn-label">Habilidad</span></div>
-      <div id="btnTackle" class="m-btn"><span class="m-btn-icon">🛡️</span><span class="m-btn-label">Tackle</span></div>
-    </div>
-    <div class="m-btn-row">
-      <div id="btnAwaken" class="m-btn"><span class="m-btn-icon">🔮</span><span class="m-btn-label">R</span></div>
-      <div id="btnSwitch" class="m-btn"><span class="m-btn-icon">🔄</span><span class="m-btn-label">Q</span></div>
-    </div>
+  <div class="m-action-arc">
+    <div id="btnAbility" class="m-btn m-btn-ability" aria-label="Habilidad y Despertar"><span class="m-btn-ring"></span><span class="m-btn-icon">⚡</span><span class="m-btn-label">LISTA</span></div>
+    <div id="btnPass" class="m-btn m-btn-pass" aria-label="Pase o pedir balón"><span class="m-btn-ring"></span><span class="m-btn-icon">🦶</span><span class="m-btn-label">PASE</span></div>
+    <div id="btnShoot" class="m-btn m-btn-primary" aria-label="Disparo o Tacleada"><span class="m-btn-ring"></span><span class="m-btn-icon">⚽</span><span class="m-btn-label">DISPARO</span></div>
   </div>
 </div>
-<button id="btnMobileFullscreen" type="button" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
-<div id="btnMobilePause">⏸</div>
+<div id="mobileTopActions">
+  <button id="btnSwitch" type="button" title="Cambiar héroe" aria-label="Cambiar héroe">🔄</button>
+  <button id="btnMobileFullscreen" type="button" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+  <div id="btnMobilePause" role="button" title="Pausa" aria-label="Pausa">⏸</div>
+</div>
 
-<script src="./game/core/constants.js?v=20261223f"></script>
-<script src="./game/core/math.js?v=20261223f"></script>
-<script src="./game/core/rng.js?v=20261223f"></script>
-<script src="./game/core/match-state.js?v=20261223f"></script>
-<script src="./game/core/loop.js?v=20261223f"></script>
-<script src="./game/abilities/registry.js?v=20261223f"></script>
-<script src="./game/entities.js?v=20261223f"></script>
-<script src="./game/render/entities.js?v=20261223f"></script>
-<script src="./game/ai.js?v=20261223f"></script>
-<script src="./game/audio/sfx.js?v=20261223f"></script>
-<script src="./game/session/local-session.js?v=20261223f"></script>
-<script src="./game/ui/hud.js?v=20261223f"></script>
-<script src="./game/input/input.js?v=20261223f"></script>
-<script src="./game/vendor/peerjs.min.js?v=20261223f"></script>
-<script src="./game/net/protocol.js?v=20261223f"></script>
-<script src="./game/net/mqtt.js?v=20261223f"></script>
-<script src="./game/net/transport.js?v=20261223f"></script>
-<script src="./game/net/room.js?v=20261223f"></script>
-<script src="./game/net/snapshot.js?v=20261223f"></script>
-<script src="./game/net/interpolation.js?v=20261223f"></script>
-<script src="./game/assets/sprites.js?v=20261223f"></script>
-<script src="./game/render/field.js?v=20261223f"></script>
-<script src="./game/render/vfx.js?v=20261223f"></script>
-<script src="./game/systems/replay.js?v=20261223f"></script>
-<script src="./game/systems/formation.js?v=20261223f"></script>
-<script src="./game/ui/formation-editor.js?v=20261223f"></script>
-<script src="./game/ui/lobby.js?v=20261223f"></script>
-<script src="./game/systems/ai-controller.js?v=20261223f"></script>
-<script src="./game/ui/story.js?v=20261223f"></script>
-<script src="./game/main.js?v=20261223f"></script>
+<script src="./game/core/constants.js?v=20261223g"></script>
+<script src="./game/core/math.js?v=20261223g"></script>
+<script src="./game/core/rng.js?v=20261223g"></script>
+<script src="./game/core/match-state.js?v=20261223g"></script>
+<script src="./game/core/loop.js?v=20261223g"></script>
+<script src="./game/abilities/registry.js?v=20261223g"></script>
+<script src="./game/entities.js?v=20261223g"></script>
+<script src="./game/render/entities.js?v=20261223g"></script>
+<script src="./game/ai.js?v=20261223g"></script>
+<script src="./game/audio/sfx.js?v=20261223g"></script>
+<script src="./game/session/local-session.js?v=20261223g"></script>
+<script src="./game/ui/hud.js?v=20261223g"></script>
+<script src="./game/input/input.js?v=20261223g"></script>
+<script src="./game/vendor/peerjs.min.js?v=20261223g"></script>
+<script src="./game/net/protocol.js?v=20261223g"></script>
+<script src="./game/net/mqtt.js?v=20261223g"></script>
+<script src="./game/net/transport.js?v=20261223g"></script>
+<script src="./game/net/room.js?v=20261223g"></script>
+<script src="./game/net/snapshot.js?v=20261223g"></script>
+<script src="./game/net/interpolation.js?v=20261223g"></script>
+<script src="./game/assets/sprites.js?v=20261223g"></script>
+<script src="./game/render/field.js?v=20261223g"></script>
+<script src="./game/render/vfx.js?v=20261223g"></script>
+<script src="./game/systems/replay.js?v=20261223g"></script>
+<script src="./game/systems/formation.js?v=20261223g"></script>
+<script src="./game/ui/formation-editor.js?v=20261223g"></script>
+<script src="./game/ui/lobby.js?v=20261223g"></script>
+<script src="./game/systems/ai-controller.js?v=20261223g"></script>
+<script src="./game/ui/story.js?v=20261223g"></script>
+<script src="./game/main.js?v=20261223g"></script>
 </body>
 </html>
