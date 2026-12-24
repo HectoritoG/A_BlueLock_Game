@@ -63,6 +63,31 @@
       showAbilityNotif
     } = runtime.helpers;
 
+    const abilitiesMod = runtime.abilities ||
+      (typeof require === 'function' ? require('./abilities/registry.js') : (typeof globalThis !== 'undefined' ? globalThis.BLAbilities : null));
+    const abilityRegistry = abilitiesMod.createAbilityRegistry({
+      constants: runtime.constants,
+      math: runtime.math,
+      G,
+      audio,
+      rng,
+      helpers: {
+        trackShot,
+        trackPass,
+        trackTackle,
+        trackGoal,
+        addCombo,
+        suppressControlEffects,
+        moveToward,
+        switchToHumanPlayer,
+        spawnParticles,
+        triggerGoal,
+        grantAwakening,
+        updateShotChargeUI,
+        showAbilityNotif
+      }
+    });
+
     // The physics was originally written as a multiplier applied once per
     // frame. Converting it to a time based decay keeps the same pace at any
     // simulation rate. The base values are calibrated for 60 Hz.
@@ -79,11 +104,36 @@
     const PASS_AIR_FRICTION = 0.994;
     const PASS_GRAVITY_STEP = 0.4;
     const LOFT_HEIGHT_FACTOR = PASS_GRAVITY_STEP * 0.5;
-    const LOFT_MIN_FRAMES = 22;
-    const LOFT_MAX_FRAMES = 64;
+    const LOFT_MIN_FRAMES = 18;
+    const LOFT_MAX_FRAMES = 38;
+    const LOFT_STORY_HIGH_MAX_FRAMES = 52;
     const PASS_LANE_MARGIN = 4;
+    const PASS_RECEIVE_MAX_Z = 24;
+    const PASS_BOUNCE_RESTITUTION = 0.25;
+    const PASS_GROUND_MAX_POWER = 22;
+    const PASS_GK_MAX_POWER = 15;
+    const PASS_LOFT_MAX_SPEED = 24;
+    const PASS_GK_LOFT_MAX_SPEED = 16;
+    const PASS_MAX_LEAD_GROUND = 110;
+    const PASS_MAX_LEAD_LOFT = 120;
+    const PASS_MAX_DURATION_GROUND = 2.8;
+    const PASS_MAX_DURATION_LOFT = 3.2;
+    const PASS_MAX_DURATION_PERFECT = 4.0;
+    const PASS_PERFECT_MIN_SPEED = 9.5;
     function loftTravelFactor(frames){
       return (1 - Math.pow(PASS_AIR_FRICTION, frames)) / (1 - PASS_AIR_FRICTION);
+    }
+    function clampLeadPoint(baseX, baseY, dx, dy, maxLead){
+      const leadLen = Math.hypot(dx, dy);
+      if(leadLen > maxLead && leadLen > 0.001){
+        const scale = maxLead / leadLen;
+        dx *= scale;
+        dy *= scale;
+      }
+      return {
+        x: clamp(baseX + dx, FIELD.x + PLAYER_R, FIELD.x + FIELD.w - PLAYER_R),
+        y: clamp(baseY + dy, FIELD.y + PLAYER_R, FIELD.y + FIELD.h - PLAYER_R)
+      };
     }
     function computePassLaunch(passer, target, power, options){
       const opts = options || {};
@@ -92,17 +142,27 @@
       const startOffset = PLAYER_R * (passer.size || 1) + BALL_R + 3;
       if(lofted){
         // A loft's height should depend on the distance, not on the passer's
-        // power: strong passers hit it harder, not flatter.
-        const frames = clamp(
-          Math.round(opts.arcFrames || (Math.sqrt(Math.max(d, 1)) * 2.4)),
-          LOFT_MIN_FRAMES,
-          LOFT_MAX_FRAMES
+        // power: strong passers hit it harder, not flatter. Keep normal lobs
+        // crisp so they clear ground defenders without soaring 200px high; only
+        // lift higher in story mode when an aerial specialist is on the pitch.
+        const hasStoryAerialOpp = !!(G.storyMode && (G.players || []).some(p =>
+          p && p.team !== passer.team && p.stunTimer <= 0 && p.freezeTimer <= 0 &&
+          ((p.charKey === 'aryu' && !(p.aryuReachCd > 0)) || (p.rivalKey === 'hayate' && p.interceptActive > 0))
+        ));
+        const frames = hasStoryAerialOpp
+          ? clamp(Math.round(opts.arcFrames || (Math.sqrt(Math.max(d, 1)) * 2.3)), 28, LOFT_STORY_HIGH_MAX_FRAMES)
+          : clamp(Math.round(opts.arcFrames || (Math.sqrt(Math.max(d, 1)) * 1.45)), LOFT_MIN_FRAMES, LOFT_MAX_FRAMES);
+        const lead = clampLeadPoint(
+          target.x,
+          target.y,
+          (target.vx || 0) * frames * 0.55,
+          (target.vy || 0) * frames * 0.55,
+          Math.min(d * 0.35, PASS_MAX_LEAD_LOFT)
         );
-        const leadX = target.x + (target.vx || 0) * frames * 0.8;
-        const leadY = target.y + (target.vy || 0) * frames * 0.8;
-        const angle = angleTo(passer, {x: leadX, y: leadY});
-        const travel = Math.max(8, Math.hypot(leadX - passer.x, leadY - passer.y) - startOffset);
-        const speed = travel / Math.max(loftTravelFactor(frames), 0.001);
+        const angle = angleTo(passer, lead);
+        const travel = Math.max(8, Math.hypot(lead.x - passer.x, lead.y - passer.y) - startOffset);
+        const maxLoftSpeed = passer.type === 'goalkeeper' ? PASS_GK_LOFT_MAX_SPEED : PASS_LOFT_MAX_SPEED;
+        const speed = Math.min(travel / Math.max(loftTravelFactor(frames), 0.001), maxLoftSpeed);
         return {
           x: passer.x + Math.cos(angle) * startOffset,
           y: passer.y + Math.sin(angle) * startOffset,
@@ -111,15 +171,27 @@
           vy: Math.sin(angle) * speed,
           vz: LOFT_HEIGHT_FACTOR * (frames - 1),
           frames,
-          leadX,
-          leadY,
+          leadX: lead.x,
+          leadY: lead.y,
           passType: 'lofted'
         };
       }
-      const flightTime = d / Math.max(power, 1);
-      const leadX = target.x + (target.vx || 0) * flightTime * 0.8;
-      const leadY = target.y + (target.vy || 0) * flightTime * 0.8;
-      const angle = angleTo(passer, {x: leadX, y: leadY});
+      const maxGroundRange = power / (1 - PASS_GROUND_FRICTION);
+      let flightTime;
+      if(d < maxGroundRange * 0.95){
+        flightTime = Math.log(1 - (d * (1 - PASS_GROUND_FRICTION)) / Math.max(power, 0.001)) / Math.log(PASS_GROUND_FRICTION);
+      } else {
+        flightTime = d / Math.max(power, 1);
+      }
+      flightTime = clamp(flightTime, 1, 90);
+      const lead = clampLeadPoint(
+        target.x,
+        target.y,
+        (target.vx || 0) * flightTime * 0.65,
+        (target.vy || 0) * flightTime * 0.65,
+        Math.min(d * 0.35, PASS_MAX_LEAD_GROUND)
+      );
+      const angle = angleTo(passer, lead);
       return {
         x: passer.x + Math.cos(angle) * startOffset,
         y: passer.y + Math.sin(angle) * startOffset,
@@ -128,8 +200,8 @@
         vy: Math.sin(angle) * power,
         vz: 0,
         frames: flightTime,
-        leadX,
-        leadY,
+        leadX: lead.x,
+        leadY: lead.y,
         passType: 'ground'
       };
     }
@@ -176,6 +248,28 @@ class Ball {
     this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false;
     this.rinCurved = false; this.rinFarPostY = 0;
     this.planetaryHotline = null;
+    this.passAge = 0;
+    this.passMinDist = Infinity;
+    this._trackedPassTarget = null;
+    this.passLandingX = null;
+    this.passLandingY = null;
+    this.gkPass = false;
+  }
+
+  releasePassToFree(){
+    this.state = 'free';
+    this.spin = 0;
+    this.passTarget = null;
+    this.perfectHoming = false;
+    this.uninterceptablePass = false;
+    this.naruhayaPassTimer = 0;
+    this.planetaryHotline = null;
+    this.passAge = 0;
+    this.passMinDist = Infinity;
+    this._trackedPassTarget = null;
+    this.passLandingX = null;
+    this.passLandingY = null;
+    this.gkPass = false;
   }
 
   update(dt){
@@ -262,7 +356,14 @@ class Ball {
       }
     }
     if(this.z > 0) this.vz -= 0.4 * dt * 60;
-    if(this.z <= 0){ this.z = 0; if(this.vz < 0){ this.vz = -this.vz * 0.45; if(Math.abs(this.vz) < 0.5) this.vz = 0; } }
+    if(this.z <= 0){
+      this.z = 0;
+      if(this.vz < 0){
+        const restitution = this.state === 'pass' ? PASS_BOUNCE_RESTITUTION : 0.45;
+        this.vz = -this.vz * restitution;
+        if(Math.abs(this.vz) < 0.5) this.vz = 0;
+      }
+    }
 
     // Ground balls keep a little friction so rebounds still settle, but not so
     // much that passes stop halfway, shots lose their range or a clearance dies
@@ -298,13 +399,7 @@ class Ball {
         if(this.state === 'shot' || this.state === 'pass'){
           // A post rebound is a loose ball, not a shot/pass that can keep
           // spinning or bypass the normal loose-ball trapping logic.
-          this.state = 'free';
-          this.spin = 0;
-          this.passTarget = null;
-          this.perfectHoming = false;
-          this.uninterceptablePass = false;
-          this.naruhayaPassTimer = 0;
-          this.planetaryHotline = null;
+          this.releasePassToFree();
           this.shidouShot = false;
           this.shidouGuaranteed = false;
           this.saeGuaranteed = false;
@@ -322,7 +417,7 @@ class Ball {
 
     this.checkGoal();
 
-    if(speed < 0.05 && this.z === 0){ this.vx = 0; this.vy = 0; this.spin = 0; if(this.state === 'pass' || this.state === 'shot'){ this.state = 'free'; this.passTarget = null; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null; } }
+    if(speed < 0.05 && this.z === 0){ this.vx = 0; this.vy = 0; this.spin = 0; if(this.state === 'pass' || this.state === 'shot'){ this.releasePassToFree(); } }
 
     if(this.state === 'pass' && this.naruhayaPassTimer > 0){
       this.naruhayaPassTimer -= dt;
@@ -334,28 +429,101 @@ class Ball {
     }
 
     if(this.state === 'pass' && this.passTarget){
+      if(this._trackedPassTarget !== this.passTarget){
+        this._trackedPassTarget = this.passTarget;
+        this.passAge = 0;
+        this.passMinDist = dist(this, this.passTarget);
+      }
+      this.passAge += dt;
       const dToTarget = dist(this, this.passTarget);
-      // === HOMING: gently steer the pass toward the target ===
-      const homingRange = this.perfectHoming ? 9999 : 400;
-      if(dToTarget > 20 && dToTarget < homingRange){
-        const speed = Math.hypot(this.vx, this.vy);
-        if(speed > 0.5){
-          const desiredAng = Math.atan2(this.passTarget.y - this.y, this.passTarget.x - this.x);
+      if(dToTarget < this.passMinDist) this.passMinDist = dToTarget;
+
+      const receiveRadius = PLAYER_R * this.passTarget.size + BALL_R + 14;
+      // Continuous check: a high-power pass can cross the receiver between
+      // two frames. Use the swept segment so it still registers as received.
+      const targetHit = dToTarget < receiveRadius ||
+        pointToSegmentDistance(this.passTarget.x, this.passTarget.y, prevX, prevY, this.x, this.y) < receiveRadius;
+      const canClaimHeight = this.z < 12 ||
+        (this.z < PASS_RECEIVE_MAX_Z && (this.vz <= 1.2 || this.perfectHoming || this.passType === 'lofted'));
+      if(targetHit && canClaimHeight){
+        this.beOwnedBy(this.passTarget);
+        spawnParticles(this.x, this.y, this.passTarget.team === 'blue' ? '#00d9ff' : '#ff2e63', 8);
+        return;
+      }
+
+      const maxDuration = this.perfectHoming
+        ? PASS_MAX_DURATION_PERFECT
+        : (this.passType === 'lofted' ? PASS_MAX_DURATION_LOFT : PASS_MAX_DURATION_GROUND);
+      if(this.passAge > maxDuration || (!this.perfectHoming && speed < 0.65 && this.z <= 0.5)){
+        this.releasePassToFree();
+        return;
+      }
+
+      const toX = this.passTarget.x - this.x;
+      const toY = this.passTarget.y - this.y;
+      const forwardDot = (speed > 0.05 && dToTarget > 0.05)
+        ? ((this.vx * toX + this.vy * toY) / (speed * dToTarget))
+        : 1;
+      const stepScale = Math.min(dt * 60, 1.5);
+
+      if(this.perfectHoming){
+        // Damp residual spin as the pass approaches so ability passes like
+        // Hiori's Cold Pass lock straight in instead of curving in orbits.
+        if(dToTarget < 220 && Math.abs(this.spin) > 0.01){
+          this.spin *= frameDamp(0.75, dt);
+        }
+        if(dToTarget < receiveRadius + 30 && !canClaimHeight){
+          const damp = frameDamp(0.82, dt);
+          this.vx = this.vx * damp + (toX / Math.max(dToTarget, 1)) * 0.65 * stepScale;
+          this.vy = this.vy * damp + (toY / Math.max(dToTarget, 1)) * 0.65 * stepScale;
+          this.vz = Math.min(this.vz, -1.8);
+        } else if(dToTarget > 8){
+          const desiredAng = Math.atan2(toY, toX);
+          const curAng = speed > 0.5 ? Math.atan2(this.vy, this.vx) : desiredAng;
+          let angDiff = desiredAng - curAng;
+          while(angDiff > Math.PI) angDiff -= Math.PI * 2;
+          while(angDiff < -Math.PI) angDiff += Math.PI * 2;
+          const homingStrength = clamp(0.9 * stepScale, 0, 1);
+          const brake = (forwardDot < 0.2 && dToTarget < 140) ? frameDamp(0.88, dt) : 1;
+          // Keep a minimum pursuit speed so ability passes (Hiori, Kurona, Ness)
+          // still reach a sprinting receiver instead of stalling behind them,
+          // while preserving Naruhaya's 1-second phantom pass pacing.
+          const minSpeed = this.naruhayaPassTimer > 0 ? 0 : PASS_PERFECT_MIN_SPEED;
+          const targetSpeed = Math.max(speed * brake, minSpeed);
+          const newAng = curAng + angDiff * homingStrength;
+          this.vx = Math.cos(newAng) * targetSpeed;
+          this.vy = Math.sin(newAng) * targetSpeed;
+        }
+      } else {
+        // Never release a lofted pass while it is still high in the air; once
+        // low, release immediately on overshoot so it never orbits the receiver.
+        const highInAir = this.passType === 'lofted' && this.z > PASS_RECEIVE_MAX_Z;
+        const passedTarget = !highInAir && (
+          (this.passMinDist < 140 && dToTarget > this.passMinDist + 10) ||
+          (this.passAge > 0.15 && dToTarget < 220 && forwardDot < 0.3 && this.z <= PASS_RECEIVE_MAX_Z)
+        );
+        if(passedTarget){
+          this.releasePassToFree();
+          return;
+        }
+        const risingLoft = this.passType === 'lofted' && this.z > 18 && this.vz > 0;
+        const maxHomingDist = this.gkPass ? 130 : 360;
+        if(!risingLoft && dToTarget > 18 && dToTarget < maxHomingDist && forwardDot > 0.6 && speed > 0.5){
+          const desiredAng = Math.atan2(toY, toX);
           const curAng = Math.atan2(this.vy, this.vx);
           let angDiff = desiredAng - curAng;
           while(angDiff > Math.PI) angDiff -= Math.PI * 2;
           while(angDiff < -Math.PI) angDiff += Math.PI * 2;
-          const homingStrength = this.perfectHoming ? 0.9 : 0.06;
-          const newAng = curAng + angDiff * homingStrength;
-          this.vx = Math.cos(newAng) * speed; this.vy = Math.sin(newAng) * speed;
+          const finalSnap = !this.gkPass && dToTarget < receiveRadius + 45 && forwardDot > 0.65 && canClaimHeight;
+          const baseRate = this.gkPass ? 0.04 : ((dToTarget < 110 && Math.abs(angDiff) < 0.65) ? 0.14 : 0.06);
+          const homingRate = finalSnap ? 0.28 : baseRate;
+          const maxTurn = (finalSnap ? 0.22 : (this.gkPass ? 0.04 : 0.09)) * stepScale;
+          const deltaAng = clamp(angDiff * homingRate * stepScale, -maxTurn, maxTurn);
+          const newAng = curAng + deltaAng;
+          this.vx = Math.cos(newAng) * speed;
+          this.vy = Math.sin(newAng) * speed;
         }
       }
-      const receiveRadius = PLAYER_R * this.passTarget.size + BALL_R + 14;
-      // Continuous check: a high-power Sae pass can cross the receiver between
-      // two frames. Use the swept segment so it still registers as received.
-      const targetHit = dToTarget < receiveRadius ||
-        pointToSegmentDistance(this.passTarget.x, this.passTarget.y, prevX, prevY, this.x, this.y) < receiveRadius;
-      if(targetHit && this.z < 12){ this.beOwnedBy(this.passTarget); spawnParticles(this.x, this.y, this.passTarget.team === 'blue' ? '#00d9ff' : '#ff2e63', 8); return; }
       for(const p of G.players){
         if(this.uninterceptablePass) break;
         if(p.team === this.passTarget.team || p.stunTimer > 0 || p.freezeTimer > 0) continue;
@@ -479,7 +647,7 @@ class Ball {
     if(this.lastPasser && this.lastPasser.team !== player.team){ this.lastPasser = null; this.lastPassTime = 0; }
     const prevOwnerKey = prevTeam ? (prevTeam.heroKey || prevTeam.rivalKey || null) : null; const prevNagiCharging = prevTeam && prevTeam.nagiCharge > 0;
     const turnover = !!prevTeam && prevTeam !== player.team;
-    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.passType = 'ground'; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
+    this.state = 'owned'; this.owner = player; player.hasBall = true; player.receiveImmunity = (turnover ? TURNOVER_GRACE : POSSESSION_GRACE) + (player.charKey === 'nagi' ? NAGI_GRACE_BONUS : 0); this.vx = 0; this.vy = 0; this.vz = 0; this.spin = 0; this.passType = 'ground'; this.nagiAwakened = false; this.isagiAwakened = false; this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.passAge = 0; this.passMinDist = Infinity; this._trackedPassTarget = null; this.rinCurved = false; this.rinFarPostY = 0; if(prevTeam && prevTeam !== player.team){ audio.possession(); }
     this.lastTouch = player; this.lastTouchTeam = player.team; this.lastTouchTime = performance.now();
   if(player.charKey === 'isagi' && player.isagiAutoTimer > 0) player.isagiAutoPending = true;
   // KAISER: receiving the ball during Emperor's Route arms an automatic Kaiser Impact.
@@ -586,6 +754,20 @@ class Ball {
     this.planetaryHotline = null;
   }
   }
+  resetForKickoff(cx, cy){
+    this.x = cx; this.y = cy; this.z = 0;
+    this.vx = 0; this.vy = 0; this.vz = 0;
+    this.state = 'free'; this.owner = null; this.passTarget = null;
+    this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0;
+    this.lastShooter = null; this.lastPasser = null; this.lastPassTime = 0;
+    this.shotPower = 0; this.spin = 0; this.rotation = 0; this.dribblePhase = 0;
+    this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false;
+    this.massDestructionShot = false; this.nagiAwakened = false; this.isagiAwakened = false;
+    this.rinCurved = false; this.rinFarPostY = 0; this.planetaryHotline = null;
+    this.passAge = 0; this.passMinDist = Infinity; this._trackedPassTarget = null; this.gkPass = false;
+    this.lastTouch = null; this.lastTouchTeam = null; this.lastTouchTime = 0;
+  }
+
   checkGoal(){
     if(G.goalCelebrating) return;
     const goalY1 = FIELD.y + FIELD.h/2 - GOAL_W/2, goalY2 = FIELD.y + FIELD.h/2 + GOAL_W/2;
@@ -598,7 +780,8 @@ class Ball {
     this.y = shooter.y + Math.sin(angle) * (PLAYER_R * shooter.size + BALL_R + 3);
     this.z = shooter.nagiCharge > 0 ? 45 : 0; 
     this.vx = Math.cos(angle) * power; this.vy = Math.sin(angle) * power; this.vz = height;
-    this.spin = curve; this.state = 'shot'; this.owner = null; this.passType = 'ground'; this.lastShooter = shooter; this.shotPower = power; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null;
+    this.spin = curve; this.state = 'shot'; this.owner = null; this.passTarget = null; this.passType = 'ground'; this.lastShooter = shooter; this.shotPower = power; this.perfectHoming = false; this.uninterceptablePass = false; this.naruhayaPassTimer = 0; this.planetaryHotline = null;
+    this.passAge = 0; this.passMinDist = Infinity; this._trackedPassTarget = null; this.gkPass = false;
     shooter.hasBall = false;
     this.lastTouch = shooter; this.lastTouchTeam = shooter.team; this.lastTouchTime = performance.now();
     spawnParticles(shooter.x, shooter.y, isAbility ? (shooter.heroKey ? HEROES[shooter.heroKey].color : RIVALS[shooter.rivalKey].color) : '#ffaa00', 12);
@@ -622,6 +805,19 @@ class Ball {
     const launch = computePassLaunch(passer, target, power, options || {});
     this.x = launch.x; this.y = launch.y; this.z = launch.z;
     this.vx = launch.vx; this.vy = launch.vy; this.vz = launch.vz; this.spin = 0;
+    this.gkPass = passer.type === 'goalkeeper';
+    if(this.gkPass && target){
+      // Goalkeeper clearances/passes are less laser-accurate at longer distance.
+      const passDist = dist(passer, target);
+      const spread = clamp((passDist - 220) / 900, 0, 1) * 0.14;
+      if(spread > 0){
+        const jitter = (rng() - 0.5) * 2 * spread;
+        const spd = Math.hypot(this.vx, this.vy);
+        const ang = Math.atan2(this.vy, this.vx) + jitter;
+        this.vx = Math.cos(ang) * spd;
+        this.vy = Math.sin(ang) * spd;
+      }
+    }
     this.passType = launch.passType;
     this.state = 'pass'; this.owner = null; this.passTarget = target; this.uninterceptablePass = false; this.perfectHoming = !!(passer.activeTimer > 0 && passer.heroKey === 'kurona'); this.naruhayaPassTimer = 0; passer.hasBall = false;
     // A pass must start from a clean ball state. Leftover shot flags can make a
@@ -630,6 +826,11 @@ class Ball {
     this.shidouShot = false; this.shidouGuaranteed = false; this.saeGuaranteed = false; this.massDestructionShot = false;
     this.rinCurved = false; this.rinFarPostY = 0; this.nagiAwakened = false; this.isagiAwakened = false;
     this.planetaryHotline = null;
+    this.passAge = 0;
+    this._trackedPassTarget = target;
+    this.passMinDist = target ? dist(this, target) : Infinity;
+    this.passLandingX = launch.leadX;
+    this.passLandingY = launch.leadY;
     this.lastPasser = passer; this.lastPassTime = performance.now();
     this.lastTouch = passer; this.lastTouchTeam = passer.team; this.lastTouchTime = performance.now();
     audio.kick();
@@ -650,7 +851,7 @@ class Player {
     this.hasBall = false; this.tackleCd = 0; this.passCd = 0; this.activeCd = 0; this.activeTimer = 0; this.stunTimer = 0;
     this.isHuman = false; this.size = 1.0; this.speed = 3.5; this.ballControl = 1.0;
     this.passPower = 1.2; this.passAccuracy = 1.2; this.shotPower = 1.2; this.shotAccuracy = 1.2;
-    this.aiState = 'idle'; this.aiTimer = 0;
+    this.aiState = 'idle'; this.aiTimer = 0; this.aiReactTimer = 0;
     this.awakening = 0; this.isAwakened = false; this.awakeningTimer = 0; this.awakenDuration = 8.0;
     this.tackleActive = 0; 
     this.nagiCharge = 0; 
@@ -693,6 +894,36 @@ class Player {
     }
     if(type === 'goalkeeper'){ this.speed = 3.5; this.size = charKey === 'gagamaru' ? 1.35 : 1.2; this.ballControl = 1.0; }
     else if(type === 'normal'){ this.speed = 3.5 + rng() * 0.4; this.size = 1.0; }
+  }
+
+  resetForKickoff(){
+    this.vx = 0; this.vy = 0;
+    this.facingAngle = this.team === 'blue' ? 0 : Math.PI;
+    this.hasBall = false;
+    this.tackleCd = 0; this.passCd = 0; this.activeCd = 0; this.activeTimer = 0; this.stunTimer = 0;
+    this.tackleActive = 0; this.nagiCharge = 0; this.dashTimer = 0; this.slowTimer = 0; this.kuronaSlowTimer = 0;
+    this.freezeTimer = 0; this.rinChargeDuration = 0.6;
+    this.nagiFakeCount = 0; this.nagiSkullShot = false; this.nagiVolleyLock = 0;
+    this.nagiTrapDash = 0; this.nagiOffBallShot = false;
+    this.commandRun = 0; this.interceptActive = 0; this.aryuReachCd = 0; this.invisibleTimer = 0; this.shieldTimer = 0;
+    this.pendingShot = 0; this.shotCharge = 0; this.shotCharging = false;
+    this.barouZigzag = false; this.barouZigzagPhase = 0;
+    this.kaiserRouteTimer = 0; this.kaiserRouteShotTimer = 0; this.kaiserRoutePhase = 0;
+    this.isagiAutoTimer = 0; this.isagiAutoPending = false;
+    this.aiState = 'idle'; this.aiTimer = 0; this.aiReactTimer = 0; this.aiTarget = null; this.tacticalLane = null;
+    this.gkRushTimer = 0; this.crowDefenseTimer = 0; this.burstTimer = 0; this.speedBuff = 1;
+    this.bachiraCombo = false; this.bachiraComboPhase = 0; this.bachiraComboTimer = 0; this.bachiraBallImmune = 0;
+    this.yukimiyaBobaQueue = 0; this.yukimiyaBobaTimer = 0; this.yukimiyaBobaSide = 1;
+    this.yukimiyaControlImmune = 0;
+    this.kiyoraSpinTimer = 0; this.kiyoraSpinPassPending = false; this.kiyoraSpinAngle = 0;
+    this.receiveImmunity = 0;
+    this.bachiraVisualX = 0; this.bachiraVisualY = 0;
+    this.saeCombo = false; this.saeComboPhase = 0; this.saeComboTimer = 0; this.saeBallImmune = 0;
+    this.saeVisualX = 0; this.saeVisualY = 0; this.saeFlowTimer = 0;
+    this._nanaseShieldPending = false;
+    // The awakening charge persists between goals; only the active awaken state ends.
+    this.isAwakened = false; this.awakeningTimer = 0;
+    this.homeY = this.y;
   }
 
   getConfig(){ if(this.heroKey && HEROES[this.heroKey]) return HEROES[this.heroKey]; if(this.rivalKey && RIVALS[this.rivalKey]) return RIVALS[this.rivalKey]; return null; }
@@ -1436,944 +1667,7 @@ class Player {
     if(this.heroKey !== 'kaiser' && this.rivalKey !== 'sae' && !offBallNagiTrap) showAbilityNotif((this.isAwakened ? 'AWAKENED ' : '') + displayActive, this.isAwakened ? '#ff00ff' : config.color);
     audio.ability();
     
-    if(this.charKey === 'bachira'){
-      // BACHIRA: Scissors Dribble (Normal) / Elastic Sombrero Combo (Awakened)
-      // Both forms cleanse control effects on activation. Only the awakened
-      // combo keeps immunity afterward.
-      this.stunTimer = 0;
-      this.slowTimer = 0;
-      this.kuronaSlowTimer = 0;
-      this.freezeTimer = 0;
-      this.bachiraCombo = true; this.bachiraComboPhase = 0; this.bachiraComboTimer = 0;
-      this.bachiraBallImmune = this.isAwakened ? 3.0 : 0;
-      this.dashTimer = this.isAwakened ? 3.0 : 1.5;
-      spawnParticles(this.x, this.y, this.isAwakened ? '#ff00ff' : config.color, 30);
-      showAbilityNotif(this.isAwakened ? 'SCISSORS!' : 'SCISSORS!', this.isAwakened ? '#ff00ff' : config.color);
-      G.cameraShake = 4;
-      // Initial push
-      for(const p of G.players){
-        if(p.team === this.team) continue;
-        if(dist(this, p) < 80){
-          const ang = angleTo(this, p);
-          p.vx += Math.cos(ang) * 8; p.vy += Math.sin(ang) * 8;
-          p.stunTimer = Math.max(p.stunTimer, 0.4);
-          spawnParticles(p.x, p.y, this.isAwakened ? '#ff00ff' : '#ffd700', 8);
-        }
-      }
-    }
-    else if(this.charKey === 'chigiri'){
-      this.dashTimer = config.activeDuration;
-      spawnParticles(this.x, this.y, '#e8365d', 25);
-      // Chigiri awakened: mini dash burst (half tackle)
-      if(this.isAwakened){
-        const dashDir = (Math.hypot(this.vx, this.vy) > 0.1) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-        this.vx += dashDir.x * 10;
-        this.vy += dashDir.y * 10;
-        spawnParticles(this.x, this.y, '#e8365d', 15);
-      }
-    }
-    else if(this.heroKey === 'kurona'){
-      // PLANETARY HOTLINE: Kurona dashes forward, starts a give-and-go, and
-      // leaves a 3s black hole that slows rivals caught in its gravity well.
-      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
-      const hotlineColor = this.isAwakened ? '#ff00ff' : config.color;
-      G.kuronaBlackHoles.push({
-        x: this.x, y: this.y,
-        radius: this.isAwakened ? 250 : 220,
-        life: 3.0, maxLife: 3.0,
-        team: this.team,
-        hit: new Set(),
-        spin: rng() * Math.PI * 2
-      });
-      spawnParticles(this.x, this.y, '#b026ff', 24);
-      spawnParticles(this.x, this.y, '#00e5ff', 18);
-      const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      this.vx += Math.cos(goalAng) * 14;
-      this.vy += Math.sin(goalAng) * 14;
-      spawnParticles(this.x, this.y, hotlineColor, 28);
-      G.cameraShake = Math.max(G.cameraShake || 0, 5);
-      let target = this.findBestPassTarget();
-      if(!target){
-        const mates = G.players.filter(p => p.team === this.team && p !== this && p.type !== 'goalkeeper');
-        let bestD = Infinity;
-        for(const m of mates){
-          const d = dist(this, m);
-          if(d > 30 && d < 1200 && d < bestD){ bestD = d; target = m; }
-        }
-      }
-      if(target && this.hasBall){
-        this.doPass(target, true, { ignoreLane: true });
-        G.ball.perfectHoming = true;
-        G.ball.planetaryHotline = 'outbound';
-        showAbilityNotif(this.isAwakened ? 'APEX HOTLINE!' : 'PLANETARY HOTLINE!', hotlineColor);
-      } else {
-        showAbilityNotif('PLANETARY DASH!', hotlineColor);
-      }
-    }
-    else if(this.heroKey === 'yukimiya'){
-      // LA BOBA: Awakened does three quick, shorter phantom feints in a row.
-      this.yukimiyaBobaSide = 1;
-      this.yukimiyaControlImmune = Math.max(this.yukimiyaControlImmune, config.activeDuration);
-      suppressControlEffects(this);
-      if(this.isAwakened){
-        this.yukimiyaBobaQueue = 2;
-        this.yukimiyaBobaTimer = 0.5;
-      } else {
-        this.yukimiyaBobaQueue = 0;
-        this.yukimiyaBobaTimer = 0;
-      }
-      // Each boba (including all three awakened follow-ups) performs its dash.
-      this.spawnYukimiyaBoba();
-      spawnParticles(this.x, this.y, this.isAwakened ? '#ff00ff' : config.color, 30);
-      showAbilityNotif(this.isAwakened ? 'PHANTOM FEINT x3!' : 'LA BOBA!', this.isAwakened ? '#ff00ff' : config.color);
-      audio.ability();
-    }
-    else if(this.charKey === 'nagi'){
-      if(!this.hasBall){
-        // Off-ball Trap: dash toward the ball. Catching it during the dash
-        // stuns nearby rivals and fires the normal Trap Shot.
-        const ballAng = angleTo(this, G.ball);
-        const dashSpeed = this.isAwakened ? 24 : 22;
-        this.vx = Math.cos(ballAng) * dashSpeed;
-        this.vy = Math.sin(ballAng) * dashSpeed;
-        this.facingAngle = ballAng;
-        this.nagiTrapDash = 0.5;
-        this.dashTimer = Math.max(this.dashTimer, 0.5);
-        spawnParticles(this.x, this.y, config.color, 22);
-        showAbilityNotif('TRAP!', config.color);
-      } else {
-        // Trap: charge the normal trap shot. If a rival tries to steal during
-        // the charge, Nagi feints with the fake-volley dash instead.
-        this.nagiCharge = 0.6;
-        this.vx *= 0.5; this.vy *= 0.5;
-        showAbilityNotif('TRAP', config.color);
-      }
-    }
-    else if(this.charKey === 'rin'){
-      // RIN: charge a curved shot while slowing everyone else
-      if(this.hasBall){
-        const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-        const goalAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2});
-        const chargeDuration = this.isAwakened ? 1.0 : 0.6;
-        this.rinChargeDuration = chargeDuration;
-        if(this.isAwakened){
-          // AWAKENED: time-freeze charge — stay in place, then fire the curved shot
-          this.vx *= 0.5; this.vy *= 0.5;
-          this.facingAngle = goalAng;
-          for(const p of G.players){
-            if(p === this) continue;
-            if(p.isControlImmune()) continue;
-            p.freezeTimer = Math.max(p.freezeTimer, chargeDuration + 0.15);
-            p.vx *= 0.2; p.vy *= 0.2;
-          }
-          spawnParticles(this.x, this.y, '#00e5ff', 12);
-          spawnParticles(this.x, this.y, '#ff00ff', 12);
-          G.cameraShake = Math.max(G.cameraShake, 10);
-        } else {
-          this.vx *= 0.5; this.vy *= 0.5;
-          for(const p of G.players){
-            if(p === this) continue;
-            if(p.isControlImmune()) continue;
-            p.slowTimer = Math.max(p.slowTimer, chargeDuration + 0.1);
-          }
-          spawnParticles(this.x, this.y, config.color, 10);
-        }
-        this.nagiCharge = chargeDuration; // Charge then fire
-        spawnParticles(this.x, this.y, config.color, 20);
-        showAbilityNotif(this.isAwakened ? 'PULVERIZE CURVE — TIME FREEZE!' : 'PULVERIZE!', this.isAwakened ? '#ff00ff' : config.color);
-        return true;
-      }
-      this.doShoot(true);
-    }
-    else if(this.charKey === 'isagi'){
-      // ISAGI: Off-ball ability.
-      // 1) If a loose ball is very close, fire the base Direct Shot immediately.
-      // 2) Otherwise, arm the automatic shot for the next reception.
-      const looseBallRange = 150;
-      const looseBallNear = !this.hasBall && G.ball && G.ball.state === 'free' && dist(this, G.ball) < looseBallRange;
-      if(looseBallNear){
-        const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-        const goalY = FIELD.y + FIELD.h/2;
-        let shotAngle = angleTo(this, {x:goalX, y:goalY});
-        const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
-        if(gk){
-          const topAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 - GOAL_W/2 + 20});
-          const botAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2 + GOAL_W/2 - 20});
-          shotAngle = Math.abs(topAng - shotAngle) < Math.abs(botAng - shotAngle) ? topAng : botAng;
-        }
-        const power = 18; const height = 3; const curve = 0;
-        G.ball.shoot(this, power, shotAngle, height, curve, true);
-        spawnParticles(this.x, this.y, this.isAwakened ? '#ff00ff' : config.color, 25);
-        G.cameraShake = Math.max(G.cameraShake || 0, 8);
-        showAbilityNotif(this.isAwakened ? "WORLD'S BEST SHOT!" : 'DIRECT SHOT!', this.isAwakened ? '#ff00ff' : config.color);
-        return true;
-      }
-      this.isagiAutoTimer = this.isAwakened ? 5.0 : 4.0;
-      this.isagiAutoPending = false;
-      if(this.isAwakened){
-        let dashDir;
-        const ballDx = G.ball ? G.ball.x - this.x : 0;
-        const ballDy = G.ball ? G.ball.y - this.y : 0;
-        if(G.ball && G.ball.state === 'pass' && G.ball.passTarget === this && Math.hypot(ballDx, ballDy) > 5){
-          // Dash toward the incoming pass instead of away from it.
-          dashDir = normalize({x:ballDx, y:ballDy});
-        } else if(Math.hypot(this.vx, this.vy) > 0.5){
-          dashDir = normalize({x:this.vx, y:this.vy});
-        } else {
-          const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-          const goalAng = angleTo(this, {x:goalX, y:FIELD.y + FIELD.h/2});
-          dashDir = {x:Math.cos(goalAng), y:Math.sin(goalAng)};
-        }
-        this.vx += dashDir.x * 14;
-        this.vy += dashDir.y * 14;
-        this.dashTimer = Math.max(this.dashTimer, 0.5);
-        G.cameraShake = Math.max(G.cameraShake || 0, 7);
-        spawnParticles(this.x, this.y, '#ff00ff', 30);
-        showAbilityNotif("WORLD'S BEST DASH!", '#ff00ff');
-      } else {
-        spawnParticles(this.x, this.y, config.color, 20);
-        showAbilityNotif('DIRECT SHOT READY!', config.color);
-      }
-    }
-    else if(this.heroKey === 'hiori'){
-      const hioriColor = '#87ceeb';
-      if(this.isAwakened){
-        // Awakened Cold Pass: create a light-blue snowflake area.
-        // Rivals hit by the area are frozen for 1.5s and slowed for 3s.
-        G.hioriSnowfields.push({
-          x: this.x, y: this.y,
-          radius: 240,
-          life: 1.5, maxLife: 1.5,
-          team: this.team,
-          hit: new Set()
-        });
-        spawnParticles(this.x, this.y, '#00e5ff', 22);
-        spawnParticles(this.x, this.y, '#c8ffff', 16);
-        G.cameraShake = Math.max(G.cameraShake || 0, 6);
-        showAbilityNotif('SYSTEM OVERRIDE: FROST FIELD!', '#00e5ff');
-      } else {
-        // Slow all opponents
-        for(const p of G.players){
-          if(p.team === this.team) continue;
-          if(p.isControlImmune()) continue;
-          p.slowTimer = Math.max(p.slowTimer, 1.5);
-          spawnParticles(p.x, p.y, hioriColor, 8);
-        }
-      }
-      const mates = G.players.filter(p => p.team === this.team && p !== this);
-      let best = null, bestAdv = -Infinity;
-      const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-      for(const m of mates){
-        const adv = this.team === 'blue' ? m.x : -m.x;
-        if(adv > bestAdv){ bestAdv = adv; best = m; }
-      }
-      // Allied Hiori prefers the human player when you are in a useful forward position
-      const human = G.players.find(p => p.isHuman && p.team === this.team && p !== this);
-      if(human && human.type !== 'goalkeeper' && dist(this, human) < 1400){
-        const humanForward = this.team === 'blue' ? human.x >= this.x - 200 : human.x <= this.x + 200;
-        if(humanForward) best = human;
-      }
-      if(best && this.hasBall){
-        const ang = angleTo(this, best);
-        G.ball.shoot(this, 12, ang, 4, this.isAwakened ? 2.5 : 1.5, true);
-        G.ball.state = 'pass'; G.ball.uninterceptablePass = false; G.ball.passTarget = best; G.ball.perfectHoming = true; this.hasBall = false;
-        spawnParticles(this.x, this.y, hioriColor, 20);
-      }
-    }
-    else if(this.rivalKey === 'sae'){
-      // SAE OFF-BALL: Off Balance freezes the ball carrier; otherwise Genius Flow.
-      if(!this.hasBall){
-        const ballOwner = G.ball.owner;
-        if(ballOwner && ballOwner.team !== this.team && !ballOwner.isControlImmune() && dist(this, ballOwner) <= SAE_OFF_BALANCE_RANGE){
-          // OFF BALANCE: freeze the ball carrier for 1s and dash toward them.
-          ballOwner.freezeTimer = Math.max(ballOwner.freezeTimer, 1.0);
-          ballOwner.vx = 0; ballOwner.vy = 0;
-          if(typeof ballOwner.cancelShotCharge === 'function') ballOwner.cancelShotCharge();
-          const targetAng = angleTo(this, ballOwner);
-          this.vx += Math.cos(targetAng) * 8;
-          this.vy += Math.sin(targetAng) * 8;
-          this.dashTimer = Math.max(this.dashTimer, 0.6);
-          // Off Balance is a guaranteed 1s freeze, so it needs a much longer
-          // cooldown than the other Sae branches.
-          this.activeCd = 10.0;
-          spawnParticles(ballOwner.x, ballOwner.y, '#7ffcff', 30);
-          spawnParticles(this.x, this.y, '#ff8c00', 18);
-          showAbilityNotif('OFF BALANCE!', '#7ffcff');
-          G.cameraShake = Math.max(G.cameraShake || 0, 7);
-          audio.ability(); audio.hit();
-          return true;
-        }
-        // GENIUS FLOW: awakening + speed boost, but with a longer cooldown.
-        this.isAwakened = true; this.awakening = 0; this.awakeningTimer = this.awakenDuration;
-        this.saeFlowTimer = Math.max(this.saeFlowTimer, 3.5);
-        this.activeTimer = Math.max(this.activeTimer, 3.5);
-        this.dashTimer = Math.max(this.dashTimer, 0.6);
-        this.activeCd = 8.0;
-        spawnParticles(this.x, this.y, '#ff8c00', 40);
-        showAbilityNotif('GENIUS FLOW!', '#ff8c00');
-        G.cameraShake = Math.max(G.cameraShake || 0, 8);
-        audio.awaken(); audio.cheer(0.25);
-        return true;
-      }
-      // SAE ON-BALL AWAKENED: Divine Destruction dribble + shot combo.
-      if(this.isAwakened){
-        this.saeCombo = true; this.saeComboPhase = 0; this.saeComboTimer = 0;
-        this.saeBallImmune = 2.4;
-        this.dashTimer = Math.max(this.dashTimer, 2.4);
-        this.activeTimer = 2.4;
-        this.activeCd = 2.5; // Awakened Sae can chain Divine Destruction much sooner.
-        this.aiTimer = 2.4;
-        spawnParticles(this.x, this.y, '#ff8c00', 35);
-        showAbilityNotif('TIJERAS!', '#ff8c00');
-        G.cameraShake = Math.max(G.cameraShake || 0, 10);
-        audio.ability(); audio.cheer(0.3);
-        return true;
-      }
-      // SAE ON-BALL BASE: Genius Command — stun, dribble push, and pass to Shidou.
-      for(const p of G.players){
-        if(p.team === this.team) continue;
-        if(p.isControlImmune()) continue;
-        const d = dist(this, p);
-        if(d < 130){
-          // Stun, knockback and slow nearby opponents (dribble effect)
-          const ang = angleTo(this, p);
-          p.vx += Math.cos(ang) * 10;
-          p.vy += Math.sin(ang) * 10;
-          p.stunTimer = Math.max(p.stunTimer, 0.8);
-          p.slowTimer = Math.max(p.slowTimer, 3.0);
-        }
-      }
-      const shidou = G.players.find(p => p.team === this.team && p.rivalKey === 'shidou');
-      if(shidou){
-        shidou.commandRun = 3.0;
-        shidou.aiTimer = 0;
-        if(this.hasBall && G.ball.owner === this && G.ball.state === 'owned'){
-          // Use the regular pass system: no spin or bouncing, so the ball cannot
-          // orbit Shidou or keep spinning after a missed command pass.
-          const commandPower = clamp(dist(this, shidou) * 0.03 + 8, 8, 22);
-          const commandPassType = this.choosePassType(shidou, { power: commandPower });
-          if(commandPassType) G.ball.pass(this, shidou, commandPower, { passType: commandPassType });
-        }
-      }
-      // Epic dribble visual
-      this.dashTimer = config.activeDuration;
-      G.cameraShake = 8;
-      spawnParticles(this.x, this.y, '#ff8c00', 40);
-      showAbilityNotif('GENIUS COMMAND!', '#ff8c00');
-      audio.ability(); audio.cheer(0.25);
-    }
-    else if(this.rivalKey === 'shidou'){
-      // Shidou animation
-      G.shidouAnimActive = true;
-      G.shidouAnimTimer = 0.8;
-      G.shidouAnimPlayer = this;
-      // If awaken + in rival half: guaranteed goal
-      if(this.isAwakened && this.hasBall){
-        const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-        const inRivalHalf = (this.team === 'red') ? (this.x < FIELD.x + FIELD.w/2) : (this.x > FIELD.x + FIELD.w/2);
-        if(inRivalHalf){
-          // Guaranteed goal shot — low and fast, straight into the goal
-          const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
-          let aimY = FIELD.y + FIELD.h/2;
-          if(gk){
-            aimY = gk.y < FIELD.y + FIELD.h/2 ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 20) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 20);
-          }
-          const goalAng = angleTo(this, {x: goalX, y: aimY});
-          G.ball.shoot(this, 34, goalAng, 2, 0, true);
-          G.ball.vx = Math.cos(goalAng) * 34;
-          G.ball.vy = Math.sin(goalAng) * 34;
-          G.ball.vz = 2; // Keep the ball LOW — no more flying over the goal
-          G.ball.spin = 0; // No curve, straight shot
-          G.ball.shidouGuaranteed = true;
-          G.cameraShake = 18;
-          for(let i = 0; i < 40; i++) spawnParticles(this.x, this.y, '#ff0000', 2);
-          showAbilityNotif('🔥 WILD KING GUARANTEED 🔥', '#ff0000');
-          audio.shoot(); audio.cheer(0.35);
-          return true;
-        }
-      }
-      this.doShoot(true);
-      G.cameraShake = 12;
-    }
-    else if(this.rivalKey === 'aiku'){
-      this.interceptActive = 4.0;
-      spawnParticles(this.x, this.y, '#00ff88', 30);
-    }
-    else if(this.rivalKey === 'kunigami'){
-      // Kunigami active: POWER DASH — dash forward and push nearby rivals
-      const dashDir = (Math.hypot(this.vx, this.vy) > 0.5) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-      const dashSpeed = this.isAwakened ? 16 : 12;
-      this.vx += dashDir.x * dashSpeed;
-      this.vy += dashDir.y * dashSpeed;
-      this.dashTimer = this.activeTimer;
-      // Push and stun nearby enemies on activation
-      const pushRadius = this.isAwakened ? 200 : 160;
-      for(const p of G.players){
-        if(p.team === this.team) continue;
-        if(p.isControlImmune()) continue;
-        const d = dist(this, p);
-        if(d < pushRadius){
-          const ang = angleTo(this, p);
-          const pushPower = this.isAwakened ? 22 : 16;
-          p.vx += Math.cos(ang) * pushPower;
-          p.vy += Math.sin(ang) * pushPower;
-          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 2.2 : 1.4);
-          spawnParticles(p.x, p.y, '#ff8c00', 10);
-        }
-      }
-      G.cameraShake = 10;
-      spawnParticles(this.x, this.y, '#ff8c00', 35);
-      showAbilityNotif(this.isAwakened ? 'POWER DASH!' : 'POWER DASH!', this.isAwakened ? '#ff00ff' : '#ff8c00');
-      audio.ability();
-    }
-    else if(this.rivalKey === 'karasu' || this.rivalKey === 'reo' || (G.storyMode && this.heroKey === 'karasu')){
-      this.dashTimer = config.activeDuration;
-      // Karasu: CROW DEFENSE — a big speed boost for a few seconds plus a
-      // steal on contact with the rival ball carrier.
-      if(this.rivalKey === 'karasu' || (G.storyMode && this.heroKey === 'karasu')){
-        const crowLife = this.isAwakened ? 1.8 : 1.5;
-        G.karasuCrow = {
-          player: this,
-          x: this.x,
-          y: this.y,
-          life: crowLife,
-          maxLife: crowLife,
-          team: this.team
-        };
-        this.crowDefenseTimer = this.isAwakened ? 5.0 : 3.5;
-        // The crow form is about positioning and the steal, not raw speed.
-        // Keep only a small acceleration so it no longer outruns the whole team.
-        this.speedBuff = this.isAwakened ? 1.12 : 1.08;
-        G.cameraShake = Math.max(G.cameraShake || 0, this.isAwakened ? 12 : 8);
-        spawnParticles(this.x, this.y, '#b14aed', 26);
-        spawnParticles(this.x, this.y, '#ff4fd8', 18);
-        spawnParticles(this.x, this.y, '#00e5ff', 10);
-        showAbilityNotif('⚡ CROW DEFENSE ⚡', '#b14aed');
-      }
-      // Reo: copycat dash — if near ball carrier, steal the ball
-      if(this.rivalKey === 'reo' && !this.hasBall){
-        const owner = G.ball.owner;
-        if(owner && owner.team !== this.team){
-          const d = dist(this, owner);
-          if(d < PLAYER_R * (this.size + owner.size) + 30){
-            let stealChance = 0.75;
-            if(owner.activeTimer > 0 || owner.isDispossessImmune()) stealChance = 0;
-            if(rng() < stealChance){
-              owner.hasBall = false; G.ball.beOwnedBy(this);
-              spawnParticles(this.x, this.y, '#b14aed', 20);
-              audio.tackle();
-              // Immediately look for a forward to pass to
-              const forwards = G.players.filter(p => p.team === this.team && p !== this && p.type !== 'goalkeeper' && p.role === 'FWD');
-              const target = forwards.length > 0 ? forwards.reduce((best, f) => {
-                const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-                const adv = this.team === 'red' ? -f.x : f.x;
-                const bestAdv = this.team === 'red' ? -best.x : best.x;
-                return adv < bestAdv ? f : best;
-              }) : null;
-              if(target){ this.doPass(target, true); }
-            }
-          }
-        }
-        showAbilityNotif('⚡ COPYCAT STEAL ⚡', '#b14aed');
-      }
-      if(this.rivalKey === 'reo') showAbilityNotif('⚡ COPYCAT ⚡', '#b14aed');
-      spawnParticles(this.x, this.y, config.color, 25);
-    }
-    else if(this.charKey === 'barou'){
-      // Barou active: zigzag shield charge toward goal
-      this.dashTimer = config.activeDuration;
-      this.shieldTimer = config.activeDuration;
-      this.barouZigzag = true;
-      this.barouZigzagPhase = 0;
-      spawnParticles(this.x, this.y, '#ffd700', 35);
-      showAbilityNotif('CHARGING KING!', '#ffd700');
-      audio.ability();
-    }
-    else if(this.rivalKey === 'otoya'){ const dir = this.team === 'red' ? -1 : 1; this.x += dir * (this.isAwakened ? 180 : 100); this.x = clamp(this.x, FIELD.x + PLAYER_R, FIELD.x + FIELD.w - PLAYER_R); spawnParticles(this.x, this.y, config.color, 15); }
-    // === NEW HERO ABILITIES ===
-    else if(this.heroKey === 'kaiser'){
-      // KAISER: Off-ball = Emperor's Route zigzag dash, then a 2s Kaiser Impact window.
-      // With ball = direct Kaiser Impact; awakened direct version is a dash + curved shot.
-      if(!this.hasBall){
-        const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-        const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-        this.kaiserRouteTimer = this.isAwakened ? 0.82 : 0.68;
-        this.kaiserRouteShotTimer = 2.0;
-        this.kaiserRoutePhase = 0;
-        this.activeTimer = 2.0;
-        this.dashTimer = this.kaiserRouteTimer;
-        const launchPower = this.isAwakened ? 10 : 8;
-        this.vx += Math.cos(goalAng) * launchPower;
-        this.vy += Math.sin(goalAng) * launchPower;
-        spawnParticles(this.x, this.y, '#ff4fd8', 16);
-        spawnParticles(this.x, this.y, '#4fc3f7', 16);
-        G.cameraShake = 5;
-        showAbilityNotif(this.isAwakened ? 'RUTA DEL EMPERADOR: ZERO!' : 'RUTA DEL EMPERADOR!', this.isAwakened ? '#ff00ff' : '#ff4fd8');
-      } else if(this.isAwakened){
-        const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-        const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-        this.vx += Math.cos(goalAng) * 12; this.vy += Math.sin(goalAng) * 12;
-        for(const p of G.players){ if(p.team === this.team) continue; if(p.isControlImmune()) continue; if(dist(this, p) < 90){ p.stunTimer = Math.max(p.stunTimer, 1.5); } }
-        G.cameraShake = 8; spawnParticles(this.x, this.y, '#e040fb', 25);
-        showAbilityNotif('KAISER IMPACT ZERO!', '#ff00ff');
-        this.pendingShot = 0.3;
-      } else {
-        spawnParticles(this.x, this.y, '#e040fb', 20);
-        G.cameraShake = 6;
-        showAbilityNotif('KAISER IMPACT!', '#e040fb');
-        this.doShoot(true);
-      }
-    }
-    else if(this.heroKey === 'ness'){
-      // NESS: Uninterceptable pass. Normal resets the receiver's cooldown; awakened grants them the awakening.
-      const target = nessTarget;
-      const passColor = this.isAwakened ? '#ff00ff' : '#4488ff';
-      this.doPass(target, true, { ignoreLane: true });
-      G.ball.perfectHoming = true;
-      G.ball.uninterceptablePass = true;
-      spawnParticles(this.x, this.y, passColor, 24);
-      G.cameraShake = Math.max(G.cameraShake || 0, 5);
-      if(this.isAwakened){
-        if(!grantAwakening(target)) showAbilityNotif('WORLD CLASS PASS · ' + target.getName(), passColor);
-      } else {
-        target.activeCd = 0;
-        showAbilityNotif('COOLDOWN RESET · ' + target.getName(), passColor);
-      }
-      if(this.isHuman) switchToHumanPlayer(target);
-    }
-    else if(this.heroKey === 'kiyora'){
-      const awakened = this.isAwakened;
-      const hasBallNow = this.hasBall;
-      const stunDuration = hasBallNow ? (awakened ? 2.3 : 1.3) : (awakened ? 2.8 : 1.8);
-      const stunRadius = hasBallNow ? (awakened ? 260 : 220) : (awakened ? 240 : 200);
-      this.kiyoraSpinTimer = hasBallNow ? 0.6 : 0.4;
-      this.kiyoraSpinPassPending = hasBallNow;
-      this.kiyoraSpinAngle = this.facingAngle;
-      this.vx = 0; this.vy = 0;
-      for(const p of G.players){
-        if(p.team === this.team) continue;
-        if(p.isControlImmune()) continue;
-        if(dist(this, p) < stunRadius){
-          p.stunTimer = Math.max(p.stunTimer, stunDuration);
-          spawnParticles(p.x, p.y, awakened ? '#ff00ff' : '#00e5a0', 4);
-        }
-      }
-      if(!hasBallNow){
-        const owner = G.ball.owner;
-        if(owner && owner.team !== this.team) owner.hasBall = false;
-        const clearGoalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-        let clearAng = angleTo(this, {x: clearGoalX, y: FIELD.y + FIELD.h/2});
-        clearAng += (rng() - 0.5) * 0.5;
-        G.ball.state = 'free'; G.ball.owner = null; G.ball.passTarget = null;
-        G.ball.perfectHoming = false; G.ball.uninterceptablePass = false; G.ball.naruhayaPassTimer = 0;
-        G.ball.x = this.x + Math.cos(clearAng) * (PLAYER_R * this.size + BALL_R + 2);
-        G.ball.y = this.y + Math.sin(clearAng) * (PLAYER_R * this.size + BALL_R + 2);
-        G.ball.z = 4; G.ball.vx = Math.cos(clearAng) * (awakened ? 22 : 18);
-        G.ball.vy = Math.sin(clearAng) * (awakened ? 22 : 18); G.ball.vz = 2;
-        G.ball.spin = 0.15; G.ball.shotPower = 0;
-        spawnParticles(G.ball.x, G.ball.y, awakened ? '#ff00ff' : '#00e5a0', 15);
-      }
-      if(awakened){
-        for(let i = 0; i < 3; i++){
-          G.illusions.push({x:this.x, y:this.y, vx:(rng()-0.5)*4, vy:(rng()-0.5)*4, life:1.2, maxLife:1.2});
-        }
-      }
-      spawnParticles(this.x, this.y, awakened ? '#ff00ff' : '#00e5a0', 24);
-      G.cameraShake = awakened ? 8 : 6;
-      showAbilityNotif(hasBallNow ? (awakened ? 'BREAKDANCE STORM!' : 'BREAKDANCE SPIN!') : 'RECHAZO!', awakened ? '#ff00ff' : config.color);
-    }
-    else if(this.heroKey === 'kunigami'){
-      this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
-      this.dashTimer = this.isAwakened ? 1.5 : 1.0;
-      const goalX = this.team === 'blue' ? FIELD.x + FIELD.w : FIELD.x;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      this.vx += Math.cos(goalAng) * 14; this.vy += Math.sin(goalAng) * 14;
-      spawnParticles(this.x, this.y, config.color, 15); audio.ability();
-    }
-    // === NEW RIVAL ABILITIES ===
-    else if(this.rivalKey === 'snuffy'){
-      if(this.hasBall){ const target = this.findBestPassTarget(); if(target && this.doPass(target, true, { ignoreLane: true })) G.ball.perfectHoming = true; }
-      for(const p of G.players){ if(p.team === this.team && dist(this, p) < 200){ p.slowTimer = 0; p.kuronaSlowTimer = 0; } }
-      spawnParticles(this.x, this.y, '#ff4444', 15);
-    }
-    else if(this.charKey === 'aryu'){
-      const dashDir = (Math.hypot(this.vx, this.vy) > 0.1) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-      if(G.storyMode){
-        // GRACEFUL TACKLE: open the long aerial reach and grab a ball that is
-        // already close, then flow straight into a mini dash.
-        this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 1.6 : 1.0);
-        this.tackleCd = 2.0; this.tackleActive = 0.5;
-        const ball = G.ball;
-        const stealablePass = !!(ball && ball.state === 'pass' && !ball.perfectHoming && !ball.uninterceptablePass &&
-          !(ball.passTarget && ball.passTarget.team === this.team) &&
-          !(ball.lastPasser && ball.lastPasser.team === this.team));
-        if(ball && (ball.state === 'free' || ball.state === 'shot' || stealablePass) && !ball.shidouGuaranteed && !ball.saeGuaranteed &&
-           ball.z < 70 && !(ball.lastShooter && ball.lastShooter.team === this.team) &&
-           dist(this, ball) < PLAYER_R * this.size + BALL_R + (this.isAwakened ? 150 : 110)){
-          ball.beOwnedBy(this);
-          this.aryuMiniDash();
-          this.aryuReachCd = 1.5;
-          this.interceptActive = 0;
-          showAbilityNotif('AERIAL STEAL!', '#ff66aa');
-        }
-        this.vx += dashDir.x * 12; this.vy += dashDir.y * 12;
-      } else {
-        // Normal mode: original Graceful Tackle (tackle + fast dash).
-        this.tackleCd = 2.0; this.tackleActive = 0.5;
-        this.vx += dashDir.x * 25; this.vy += dashDir.y * 25;
-      }
-      spawnParticles(this.x, this.y, '#ff66aa', 12); audio.tackle();
-    }
-    else if(this.rivalKey === 'niko'){
-      for(const p of G.players){ if(p.team !== this.team && !p.isControlImmune() && dist(this, p) < 200){ p.slowTimer = Math.max(p.slowTimer, this.isAwakened ? 3.0 : 2.0); } }
-      spawnParticles(this.x, this.y, '#66ccff', 20);
-    }
-    else if(G.storyMode && this.heroKey === 'niko'){
-      // NIKO: TIME STOP — freezes and slows nearby rivals. Awakened widens the
-      // area and extends both control effects.
-      const radius = this.isAwakened ? 340 : 220;
-      const freezeTime = this.isAwakened ? 1.4 : 0.7;
-      const slowTime = this.isAwakened ? 4.0 : 2.5;
-      for(const p of G.players){
-        if(p.team === this.team || p.isControlImmune()) continue;
-        if(dist(this, p) < radius){
-          p.freezeTimer = Math.max(p.freezeTimer, freezeTime);
-          p.slowTimer = Math.max(p.slowTimer, slowTime);
-          spawnParticles(p.x, p.y, '#66ccff', 8);
-        }
-      }
-      spawnParticles(this.x, this.y, '#66ccff', this.isAwakened ? 30 : 20);
-      G.cameraShake = Math.max(G.cameraShake || 0, this.isAwakened ? 9 : 5);
-      showAbilityNotif(this.isAwakened ? 'ETERNAL LAG!' : 'TIME STOP!', '#66ccff');
-      audio.ability();
-    }
-    // === U20 JAPÓN ABILITIES (FINAL STORY CHAPTER) ===
-    else if(G.storyMode && this.rivalKey === 'neru'){
-      // NERU: BLITZ STEP — instant acceleration burst toward the rival goal.
-      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      const burst = this.isAwakened ? 24 : 18;
-      this.vx += Math.cos(goalAng) * burst;
-      this.vy += Math.sin(goalAng) * burst;
-      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
-      this.speedBuff = this.isAwakened ? 1.32 : 1.22;
-      this.burstTimer = this.isAwakened ? 2.4 : config.activeDuration;
-      spawnParticles(this.x, this.y, '#00d4ff', 26);
-      G.cameraShake = Math.max(G.cameraShake || 0, 4);
-      showAbilityNotif(this.isAwakened ? 'BLITZ OVERDRIVE!' : 'BLITZ STEP!', '#00d4ff');
-    }
-    else if(G.storyMode && this.rivalKey === 'darai'){
-      // DARAI: SHADOW GLIDE — vanishes from the pitch and glides forward.
-      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      const burst = this.isAwakened ? 20 : 15;
-      this.vx += Math.cos(goalAng) * burst;
-      this.vy += Math.sin(goalAng) * burst;
-      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
-      this.invisibleTimer = Math.max(this.invisibleTimer, this.isAwakened ? 2.6 : 1.5);
-      if(this.isAwakened){
-        for(let i = 0; i < 2; i++) G.illusions.push({ x: this.x, y: this.y, vx: (rng()-0.5)*3, vy: (rng()-0.5)*3, life: 1.2, maxLife: 1.2 });
-      }
-      spawnParticles(this.x, this.y, '#7f8cff', 22);
-      showAbilityNotif(this.isAwakened ? 'PHANTOM STRIDE!' : 'SHADOW GLIDE!', '#7f8cff');
-    }
-    else if(G.storyMode && this.rivalKey === 'niou'){
-      // NIOU: IRON PUSH — physical shield plus a shove that stuns nearby rivals.
-      const radius = this.isAwakened ? 200 : 150;
-      for(const p of G.players){
-        if(p.team === this.team || p.isControlImmune()) continue;
-        if(dist(this, p) < radius){
-          const ang = angleTo(this, p);
-          const pushPower = this.isAwakened ? 20 : 15;
-          p.vx += Math.cos(ang) * pushPower;
-          p.vy += Math.sin(ang) * pushPower;
-          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 1.8 : 1.2);
-          spawnParticles(p.x, p.y, '#ff7a59', 8);
-        }
-      }
-      this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 3.5 : 2.5);
-      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
-      this.vx *= 0.8; this.vy *= 0.8;
-      spawnParticles(this.x, this.y, '#ff7a59', 28);
-      G.cameraShake = Math.max(G.cameraShake || 0, 5);
-      showAbilityNotif(this.isAwakened ? 'ABSOLUTE WALL!' : 'IRON PUSH!', '#ff7a59');
-    }
-    else if(G.storyMode && this.rivalKey === 'kitsunezato'){
-      // KITSUNEZATO: PHANTOM FEINT — sharp lateral feint, stuns pursuers and
-      // leaves afterimages while darting toward the goal.
-      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      const side = rng() < 0.5 ? 1 : -1;
-      const perpAng = goalAng + side * Math.PI / 2;
-      const forward = this.isAwakened ? 17 : 13;
-      const lateral = this.isAwakened ? 16 : 12;
-      this.vx += Math.cos(goalAng) * forward + Math.cos(perpAng) * lateral;
-      this.vy += Math.sin(goalAng) * forward + Math.sin(perpAng) * lateral;
-      this.dashTimer = Math.max(this.dashTimer, config.activeDuration);
-      for(let i = 0; i < (this.isAwakened ? 3 : 2); i++){
-        G.illusions.push({ x: this.x, y: this.y, vx: (rng()-0.5)*3, vy: (rng()-0.5)*3, life: 1.1, maxLife: 1.1 });
-      }
-      const stunRadius = this.isAwakened ? 130 : 95;
-      for(const p of G.players){
-        if(p.team === this.team || p.isControlImmune()) continue;
-        if(dist(this, p) < stunRadius){
-          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 1.3 : 0.8);
-          spawnParticles(p.x, p.y, '#ffb347', 6);
-        }
-      }
-      spawnParticles(this.x, this.y, '#ffb347', 24);
-      showAbilityNotif(this.isAwakened ? 'NINE TAILS!' : 'PHANTOM FEINT!', '#ffb347');
-    }
-    else if(G.storyMode && this.rivalKey === 'sendou'){
-      // SENDOU: STAR SHOT — a high-power, precise shot into the far corner.
-      if(this.hasBall){
-        this.doShoot(true);
-        G.cameraShake = Math.max(G.cameraShake || 0, 8);
-        for(let i = 0; i < 16; i++) spawnParticles(this.x, this.y, '#ffd166', 1);
-        showAbilityNotif(this.isAwakened ? 'SUPER STAR SHOT!' : 'STAR SHOT!', '#ffd166');
-      } else {
-        const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-        const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-        const burst = this.isAwakened ? 16 : 12;
-        this.vx += Math.cos(goalAng) * burst;
-        this.vy += Math.sin(goalAng) * burst;
-        this.dashTimer = Math.max(this.dashTimer, 0.7);
-        spawnParticles(this.x, this.y, '#ffd166', 16);
-        showAbilityNotif('STAR RUN!', '#ffd166');
-      }
-    }
-    else if(G.storyMode && this.rivalKey === 'hayate'){
-      // HAYATE: READ INTERCEPT — opens his read window to claim passes, loose
-      // balls and shots near him (resolved in Ball.update).
-      this.interceptActive = Math.max(this.interceptActive, this.isAwakened ? 2.6 : 2.0);
-      this.dashTimer = Math.max(this.dashTimer, 0.6);
-      spawnParticles(this.x, this.y, '#88d8b0', 24);
-      showAbilityNotif(this.isAwakened ? 'TOTAL READ!' : 'READ INTERCEPT!', '#88d8b0');
-    }
-    else if(this.rivalKey === 'donlorenzo'){
-      this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
-      this.commandRun = 1.5;
-      spawnParticles(this.x, this.y, '#ffaa00', 15);
-    }
-    else if(this.rivalKey === 'shiguma'){
-      this.dashTimer = 2.0;
-      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      this.vx += Math.cos(goalAng) * 10; this.vy += Math.sin(goalAng) * 10;
-      spawnParticles(this.x, this.y, '#888888', 8);
-    }
-    // === PXG ABILITIES ===
-    else if(this.rivalKey === 'rinpxg'){
-      if(this.isAwakened){
-        // MASS DESTRUCTION: Guaranteed curved goal + stun ALL 1s + epic turquoise-green animation
-        // 1. Stun ALL players on the field for 1 second
-        for(const p of G.players){
-          if(p === this) continue;
-          if(p.isControlImmune()) continue;
-          p.stunTimer = Math.max(p.stunTimer, 1.0);
-          spawnParticles(p.x, p.y, '#2dd4a8', 5);
-        }
-        // 2. Epic turquoise-green particles explosion
-        for(let i = 0; i < 60; i++) spawnParticles(this.x, this.y, i % 3 === 0 ? '#00ffcc' : (i % 3 === 1 ? '#2dd4a8' : '#0affce'), 1);
-        G.cameraShake = 20;
-        // 3. Guaranteed curved goal shot (like Shidou's guaranteed but curved)
-        const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-        const gk = G.players.find(p => p.team !== this.team && p.type === 'goalkeeper');
-        let aimY = FIELD.y + FIELD.h/2;
-        if(gk){
-          aimY = gk.y < FIELD.y + FIELD.h/2 ? (FIELD.y + FIELD.h/2 + GOAL_W/2 - 20) : (FIELD.y + FIELD.h/2 - GOAL_W/2 + 20);
-        }
-        const goalAng = angleTo(this, {x: goalX, y: aimY});
-        G.ball.shoot(this, 32, goalAng, 3, 1.0, true);
-        G.ball.vx = Math.cos(goalAng) * 32;
-        G.ball.vy = Math.sin(goalAng) * 32;
-        G.ball.vz = 3;
-        G.ball.rinCurved = true;
-        G.ball.rinFarPostY = aimY;
-        G.ball.saeGuaranteed = true; // Use saeGuaranteed to bypass GK
-        G.ball.massDestructionShot = true; // Turquoise-green visual
-        G.cameraShake = 22;
-        showAbilityNotif('⚡ MASS DESTRUCTION ⚡', '#2dd4a8');
-        audio.shoot(); audio.cheer(0.35);
-      } else {
-        // Normal: Same as playable Rin's AWAKENED ability (mini dash + stun + curved shot)
-        const dashDir = (Math.hypot(this.vx, this.vy) > 0.1) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-        this.vx += dashDir.x * 10;
-        this.vy += dashDir.y * 10;
-        for(const p of G.players){
-          if(p.team === this.team) continue;
-          if(p.isControlImmune()) continue;
-          if(dist(this, p) < 130){ // More area than playable Rin
-            p.stunTimer = Math.max(p.stunTimer, 2.0);
-            spawnParticles(p.x, p.y, '#2dd4a8', 10);
-          }
-        }
-        this.nagiCharge = 0.6;
-        this.vx *= 0.7; this.vy *= 0.7;
-        G.cameraShake = 10;
-        spawnParticles(this.x, this.y, '#2dd4a8', 30);
-        showAbilityNotif('PULVERIZE!', '#2dd4a8');
-        audio.ability();
-      }
-    }
-    else if(this.rivalKey === 'loki'){
-      // Loki: Phantom Sprint — massive speed burst + afterimages
-      this.dashTimer = config.activeDuration;
-      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      const burstSpeed = this.isAwakened ? 20 : 16;
-      this.vx += Math.cos(goalAng) * burstSpeed;
-      this.vy += Math.sin(goalAng) * burstSpeed;
-      // Afterimages
-      for(let i = 0; i < (this.isAwakened ? 3 : 1); i++){
-        G.illusions.push({x:this.x, y:this.y, vx:(rng()-0.5)*2, vy:(rng()-0.5)*2, life:1.5, maxLife:1.5});
-      }
-      spawnParticles(this.x, this.y, '#00e5ff', 25);
-      G.cameraShake = 5;
-      showAbilityNotif(this.isAwakened ? 'PHANTOM GOD!' : 'PHANTOM SPRINT!', '#00e5ff');
-      audio.ability();
-    }
-    else if(this.rivalKey === 'charles'){
-      // Charles Chevalier: Perfect pass to Loki or Shidou (speed boost to receiver)
-      const loki = G.players.find(p => p.team === this.team && p.rivalKey === 'loki');
-      const shidou = G.players.find(p => p.team === this.team && p.rivalKey === 'shidou');
-      const target = loki || shidou;
-      if(target && this.hasBall){
-        const ang = angleTo(this, target);
-        const passPow = 14;
-        G.ball.shoot(this, passPow, ang, 0, 0, true);
-        G.ball.state = 'pass'; G.ball.uninterceptablePass = false; G.ball.passTarget = target; G.ball.perfectHoming = true; this.hasBall = false;
-        // Slight speed boost to receiver
-        target.dashTimer = Math.max(target.dashTimer, 1.5);
-        // Epic pass particles
-        for(let i = 0; i < 20; i++) spawnParticles(this.x, this.y, '#e0e060', 1);
-        showAbilityNotif(this.isAwakened ? 'GENIUS LASER!' : 'LASER PASS!', '#e0e060');
-      } else {
-        spawnParticles(this.x, this.y, '#e0e060', 15);
-        showAbilityNotif('LASER PASS!', '#e0e060');
-      }
-      audio.ability();
-    }
-    else if(this.rivalKey === 'nanase'){
-      // Nanase: Interceptable pass to Rin PXG that gives 1s shield
-      const rinpxg = G.players.find(p => p.team === this.team && p.rivalKey === 'rinpxg');
-      if(rinpxg && this.hasBall){
-        const passPow = 10;
-        // Read the passing lane first: go over a defender with a lob when the
-        // ground lane is blocked, and hold the ball if no lane is clean.
-        const passType = this.choosePassType(rinpxg, { power: passPow });
-        if(passType === 'lofted'){
-          G.ball.pass(this, rinpxg, passPow, { passType: 'lofted' });
-        } else if(passType === 'ground'){
-          // Pass is interceptable (not perfectHoming)
-          const ang = angleTo(this, rinpxg);
-          G.ball.shoot(this, passPow, ang, 0, 0, true);
-          G.ball.state = 'pass'; G.ball.passType = 'ground'; G.ball.uninterceptablePass = false; G.ball.passTarget = rinpxg; this.hasBall = false;
-        }
-        if(passType){
-          // Rin PXG gets 1s shield when receiving
-          rinpxg._nanaseShieldPending = true;
-          spawnParticles(this.x, this.y, '#88ccaa', 15);
-          showAbilityNotif(this.isAwakened ? 'PERFECT SHIELD PASS!' : 'SHIELD PASS!', '#88ccaa');
-        } else {
-          showAbilityNotif('LANE BLOCKED!', '#88ccaa');
-        }
-      } else {
-        spawnParticles(this.x, this.y, '#88ccaa', 10);
-        showAbilityNotif('SHIELD PASS!', '#88ccaa');
-      }
-      audio.ability();
-    }
-    else if(this.charKey === 'tokimitsu'){
-      // Power Dash (normal) / Shield Charge (story): bulldoze past nearby
-      // rivals; story mode also keeps a shield that blocks tackles.
-      const dashDir = (Math.hypot(this.vx, this.vy) > 0.5) ? normalize({x:this.vx, y:this.vy}) : {x:Math.cos(this.facingAngle), y:Math.sin(this.facingAngle)};
-      const dashSpeed = this.isAwakened ? 16 : 12;
-      this.vx += dashDir.x * dashSpeed;
-      this.vy += dashDir.y * dashSpeed;
-      this.dashTimer = this.activeTimer;
-      if(G.storyMode) this.shieldTimer = Math.max(this.shieldTimer, this.isAwakened ? 4.0 : 2.5);
-      const pushRadius = this.isAwakened ? 200 : 160;
-      for(const p of G.players){
-        if(p.team === this.team) continue;
-        if(p.isControlImmune()) continue;
-        const d = dist(this, p);
-        if(d < pushRadius){
-          const ang = angleTo(this, p);
-          const pushPower = this.isAwakened ? 22 : 16;
-          p.vx += Math.cos(ang) * pushPower;
-          p.vy += Math.sin(ang) * pushPower;
-          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 2.2 : 1.4);
-          spawnParticles(p.x, p.y, '#44aa44', 10);
-        }
-      }
-      G.cameraShake = 10;
-      spawnParticles(this.x, this.y, '#44aa44', 35);
-      if(G.storyMode){
-        showAbilityNotif(this.isAwakened ? 'HERO SHIELD!' : 'SHIELD CHARGE!', this.isAwakened ? '#ff00ff' : '#44aa44');
-      } else {
-        showAbilityNotif(this.isAwakened ? 'HERO SHOT!' : 'POWER DASH!', this.isAwakened ? '#ff00ff' : '#44aa44');
-      }
-      audio.ability();
-    }
-    else if(this.charKey === 'naruhaya' && G.storyMode){
-      // PHANTOM PASS: lay the ball off to Barou, then vanish. While invisible
-      // he is faster off the ball and steals it on contact (Player.update).
-      const barou = G.players.find(p => p.team === this.team && p !== this && p.charKey === 'barou');
-      let passed = false;
-      if(this.hasBall && barou){
-        passed = true;
-        const ang = angleTo(this, barou);
-        G.ball.shoot(this, 14, ang, 0, 0, true);
-        G.ball.state = 'pass';
-        G.ball.uninterceptablePass = true;
-        G.ball.perfectHoming = true;
-        G.ball.naruhayaPassTimer = 1.0;
-        G.ball.passTarget = barou;
-        this.hasBall = false;
-      }
-      this.invisibleTimer = Math.max(this.invisibleTimer, this.isAwakened ? config.awakenDuration * 0.75 : config.activeDuration);
-      const carrier = G.ball && G.ball.owner;
-      if(carrier && carrier.team !== this.team && dist(this, carrier) < 220){
-        const ang = angleTo(this, carrier);
-        this.vx += Math.cos(ang) * 8; this.vy += Math.sin(ang) * 8;
-      }
-      spawnParticles(this.x, this.y, '#9ad1d4', 24);
-      showAbilityNotif(passed ? 'PHANTOM PASS!' : (this.isAwakened ? 'PERFECT PHANTOM!' : 'INVISIBLE STEAL!'), '#9ad1d4');
-      audio.ability();
-    }
-    else if(this.rivalKey === 'zantetsu'){
-      // Zantetsu: Same as Otoya (teleport forward)
-      const dir = this.team === 'red' ? -1 : 1;
-      this.x += dir * (this.isAwakened ? 180 : 100);
-      this.x = clamp(this.x, FIELD.x + PLAYER_R, FIELD.x + FIELD.w - PLAYER_R);
-      spawnParticles(this.x, this.y, config.color, 15);
-      showAbilityNotif(this.isAwakened ? 'SHADOW NINJA!' : 'SHADOW STEP!', config.color);
-      audio.ability();
-    }
-    else if(G.storyMode && (this.charKey === 'adam' || this.charKey === 'luna' || this.charKey === 'dada' || this.charKey === 'pablo')){
-      // Generic world-class ability for extra rivals without a dedicated kit
-      // (the World Quintet): forward burst + small shockwave.
-      const goalX = this.team === 'red' ? FIELD.x : FIELD.x + FIELD.w;
-      const goalAng = angleTo(this, {x: goalX, y: FIELD.y + FIELD.h/2});
-      const burst = this.isAwakened ? 16 : 12;
-      this.vx += Math.cos(goalAng) * burst;
-      this.vy += Math.sin(goalAng) * burst;
-      this.dashTimer = Math.max(this.dashTimer, 0.9);
-      const radius = this.isAwakened ? 190 : 150;
-      for(const p of G.players){
-        if(p.team === this.team || p.isControlImmune()) continue;
-        if(dist(this, p) < radius){
-          const ang = angleTo(this, p);
-          p.vx += Math.cos(ang) * 10; p.vy += Math.sin(ang) * 10;
-          p.stunTimer = Math.max(p.stunTimer, this.isAwakened ? 1.5 : 1.0);
-          spawnParticles(p.x, p.y, config.color, 8);
-        }
-      }
-      spawnParticles(this.x, this.y, config.color, 25);
-      G.cameraShake = Math.max(G.cameraShake || 0, 6);
-    }
+    abilityRegistry.activate(this, config, { nessTarget });
     return true;
   }
 
@@ -2582,10 +1876,12 @@ class Player {
   }
 
   getPassPower(target){
-    // Goalkeepers need a longer clearance to reach midfield; field players
-    // keep the shorter passing cap so build-up play stays controlled.
-    const maxPower = this.type === 'goalkeeper' ? 16 : 12;
-    return clamp(dist(this, target) * 0.08 + 4, 4, maxPower) * (this.passPower || 1);
+    // Goalkeepers distribute within their half / midfield rather than sniping
+    // strikers on the far end of the pitch; field players keep the controlled
+    // passing cap so build-up play stays crisp without orbiting.
+    const maxPower = this.type === 'goalkeeper' ? 13 : 12;
+    const speedCap = this.type === 'goalkeeper' ? PASS_GK_MAX_POWER : PASS_GROUND_MAX_POWER;
+    return Math.min(clamp(dist(this, target) * 0.08 + 4, 4, maxPower) * (this.passPower || 1), speedCap);
   }
   analyzePassLane(target, options){
     if(!target) return { blocked: true, passType: 'ground', threat: null };
@@ -2605,21 +1901,24 @@ class Player {
       const prevX = bx, prevY = by;
       bx += vx; by += vy; bz += vz;
       if(bz > 0) vz -= PASS_GRAVITY_STEP;
-      if(bz <= 0){ bz = 0; if(vz < 0){ vz = -vz * 0.45; if(Math.abs(vz) < 0.5) vz = 0; } }
-      // Mirror Ball.update's gentle homing so the evaluated path matches the
-      // one the pass will actually travel.
-      const targetDist = Math.hypot(target.x - bx, target.y - by);
-      if(targetDist > 20 && targetDist < 400){
-        const speed = Math.hypot(vx, vy);
-        if(speed > 0.5){
-          const desiredAng = Math.atan2(target.y - by, target.x - bx);
-          const curAng = Math.atan2(vy, vx);
-          let angDiff = desiredAng - curAng;
-          while(angDiff > Math.PI) angDiff -= Math.PI * 2;
-          while(angDiff < -Math.PI) angDiff += Math.PI * 2;
-          const newAng = curAng + angDiff * 0.06;
-          vx = Math.cos(newAng) * speed; vy = Math.sin(newAng) * speed;
-        }
+      if(bz <= 0){ bz = 0; if(vz < 0){ vz = -vz * PASS_BOUNCE_RESTITUTION; if(Math.abs(vz) < 0.5) vz = 0; } }
+      // Mirror Ball.update's forward-only capped homing so the evaluated path
+      // matches the one the pass will actually travel.
+      const toX = target.x - bx, toY = target.y - by;
+      const targetDist = Math.hypot(toX, toY);
+      const speed = Math.hypot(vx, vy);
+      const forwardDot = (speed > 0.05 && targetDist > 0.05) ? ((vx * toX + vy * toY) / (speed * targetDist)) : 1;
+      const risingLoft = passType === 'lofted' && bz > 18 && vz > 0;
+      if(!risingLoft && targetDist > 18 && targetDist < 360 && forwardDot > 0.6 && speed > 0.5){
+        const desiredAng = Math.atan2(toY, toX);
+        const curAng = Math.atan2(vy, vx);
+        let angDiff = desiredAng - curAng;
+        while(angDiff > Math.PI) angDiff -= Math.PI * 2;
+        while(angDiff < -Math.PI) angDiff += Math.PI * 2;
+        const homingRate = (targetDist < 110 && Math.abs(angDiff) < 0.65) ? 0.14 : 0.06;
+        const deltaAng = clamp(angDiff * homingRate, -0.09, 0.09);
+        const newAng = curAng + deltaAng;
+        vx = Math.cos(newAng) * speed; vy = Math.sin(newAng) * speed;
       }
       const friction = bz > 0.5 ? PASS_AIR_FRICTION : PASS_GROUND_FRICTION;
       vx *= friction; vy *= friction;
@@ -2627,7 +1926,8 @@ class Player {
       // defender marking him tightly does not block a pass he can claim first.
       const targetHit = targetDist < receiveRadius ||
         pointToSegmentDistance(target.x, target.y, prevX, prevY, bx, by) < receiveRadius;
-      if(targetHit && bz < 12) return { blocked: false, passType, threat: null, frame };
+      const canClaimHeight = bz < 12 || (bz < PASS_RECEIVE_MAX_Z && (vz <= 1.2 || passType === 'lofted'));
+      if(targetHit && canClaimHeight) return { blocked: false, passType, threat: null, frame };
       for(const opp of opponents){
         const profile = getPassInterceptProfile(opp);
         if(!profile || bz >= profile.maxZ) continue;

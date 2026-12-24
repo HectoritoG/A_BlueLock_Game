@@ -4,42 +4,27 @@ This folder will hold the game code that is independent from the DOM and can eve
 
 ## Current phase
 
-The files in `core/` are still loaded as classic scripts from `public/bluelock.html` through a small global bridge:
-
-```html
-<script src="./game/core/constants.js"></script>
-<script src="./game/core/math.js"></script>
-<script src="./game/core/rng.js"></script>
-<script src="./game/core/match-state.js"></script>
-<script src="./game/entities.js"></script>
-<script src="./game/render/entities.js"></script>
-<script src="./game/ai.js"></script>
-<script src="./game/audio/sfx.js"></script>
-<script src="./game/session/local-session.js"></script>
-<script src="./game/ui/hud.js"></script>
-<script src="./game/input/input.js"></script>
-<script src="./game/vendor/peerjs.min.js"></script>
-<script src="./game/net/protocol.js"></script>
-<script src="./game/net/transport.js"></script>
-<script src="./game/net/room.js"></script>
-<script src="./game/net/snapshot.js"></script>
-<script src="./game/net/interpolation.js"></script>
-<script src="./game/ui/lobby.js"></script>
-```
+`public/bluelock.html` is now a thin HTML shell loading `public/game/styles/bluelock.css`, the UMD game modules, and `public/game/main.js` through the classic global bridge (keeping both GitHub Pages static hosting and `file://` workflows working without a bundler).
 
 Each module uses a UMD wrapper so it can be:
 
-- loaded by the browser as a classic script (`window.BLConstants`, `window.BLMath`, `window.BLRng`, `window.BLMatchState`, `window.BLEntities`, `window.BLEntityRenderer`, `window.BLAI`, `window.BLAudio`, `window.BLSession`, `window.BLHud`, `window.BLInput`, `window.BLNetProtocol`, `window.BLNetTransport`, `window.BLRoom`, `window.BLNetSnapshot`, `window.BLNetInterpolation`, `window.BLLobby`);
-- required from Node for tests and, later, the multiplayer server.
-
-This bridge keeps the current `file://` workflow and the existing regression tests working. When the main game script is moved to `public/game/main.js`, these modules can be converted to native ES modules.
+- loaded by the browser as a classic script (`window.BLConstants`, `window.BLMath`, `window.BLRng`, `window.BLMatchState`, `window.BLFixedStepLoop`, `window.BLAbilities`, `window.BLEntities`, `window.BLEntityRenderer`, `window.BLFieldRenderer`, `window.BLVfx`, `window.BLSprites`, `window.BLAI`, `window.BLAIController`, `window.BLReplay`, `window.BLFormation`, `window.BLFormationEditor`, `window.BLStoryUI`, `window.BLAudio`, `window.BLSession`, `window.BLHud`, `window.BLInput`, `window.BLNetProtocol`, `window.BLNetTransport`, `window.BLRoom`, `window.BLNetSnapshot`, `window.BLNetInterpolation`, `window.BLLobby`);
+- required from Node for unit tests and a future multiplayer server.
 
 ## Layers
 
+- `styles/bluelock.css` holds all UI and HUD stylesheets extracted from `bluelock.html`.
+- `assets/sprites.js` declaratively loads character portraits (`CHAR_IMAGES`) and pre-renders SVG ability sprites (`VFX_SPRITES`).
+- `abilities/registry.js` contains the modular ability dispatch table used by `Player.useAbility()`, keeping per-character ability handlers isolated from `entities.js`.
+- `core/constants.js` derives shared hero/rival stats from a canonical `SHARED_CHARACTERS` table with explicit team overrides.
 - `core/match-state.js` creates one independent state per match. This is the state a future room will own.
-- `entities.js` contains the transitional `Ball` and `Player` simulation classes. Rendering is no longer part of the classes. Audio is injected as `runtime.audio`, and randomness goes through `runtime.rng` when a deterministic seed is available.
-- `render/entities.js` contains the canvas renderer for balls and players. It receives the canvas context, camera, viewport and character images through `createEntityRenderer(runtime)`.
-- `ai.js` contains pure tactical helpers for support runs, defensive shape, loose balls and goalkeepers. It works on plain snapshots and has no DOM access.
+- `entities.js` contains the `Ball` and `Player` simulation classes (including centralized `resetForKickoff()`). Rendering is no longer part of the classes. Audio is injected as `runtime.audio`, and randomness goes through `runtime.rng`.
+- `render/entities.js`, `render/field.js`, and `render/vfx.js` contain the canvas renderers for entities, pitch/goals/minimap (with cached minimap context), and particles/ability VFX.
+- `ai.js` contains pure tactical helpers for support runs, defensive shape, loose balls and goalkeepers. `systems/ai-controller.js` wires those helpers to per-player AI decisions with injectable `rng`.
+- `systems/replay.js` owns goal replay recording and interpolated slow-motion playback.
+- `systems/formation.js` owns pure formation calculation and storage, paired with `ui/formation-editor.js` for the interactive editor modal.
+- `ui/story.js` owns story progress persistence, chapter rendering, the chapter 6 lineup modal, and half-time substitutions.
+- `main.js` owns the browser bootstrap, fixed-step 60 Hz loop, local/network match wiring, and HUD/input integration.
 - `audio/sfx.js` wraps the procedural Web Audio sound manager behind `createSfx()`. It disables itself safely when no `AudioContext` exists.
 - `session/local-session.js` owns one `MatchState` and its start/end/pause lifecycle. A future room can create one session per match without sharing arrays or nested state.
 - `ui/hud.js` owns the DOM HUD updates through `createHud(runtime)`.

@@ -5,6 +5,7 @@ export default function Home() {
         src="/bluelock.html"
         title="Blue Lock Strikers"
         allow="autoplay; fullscreen"
+        allowFullScreen
       />
     </main>
   );

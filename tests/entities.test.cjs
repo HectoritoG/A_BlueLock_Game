@@ -1073,3 +1073,191 @@ test('story Aryu and Hayate aerial pass lanes stay gated to story mode', () => {
   assert.equal(normalPasser.doPass(normalTarget), true);
   assert.equal(normalBall.passType, 'ground');
 });
+
+test('an overshot ground pass releases to free instead of orbiting the receiver', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const target = new Player(500, 400, 'blue', 'hero', 'rin', 'FWD');
+  runtime.G.players = [target];
+
+  ball.x = 460;
+  ball.y = 495; // passes ~95 px beside the receiver (outside receive radius ~48 px)
+  ball.z = 0;
+  ball.vx = 16;
+  ball.vy = 0;
+  ball.state = 'pass';
+  ball.passType = 'ground';
+  ball.passTarget = target;
+  ball.perfectHoming = false;
+
+  let passedFrames = 0;
+  for (let i = 0; i < 180; i++) {
+    if (ball.state === 'pass') passedFrames++;
+    ball.update(1 / 60);
+    if (ball.state !== 'pass') break;
+  }
+
+  assert.equal(ball.state, 'free', 'a missed ground pass must release to free instead of looping around the receiver');
+  assert.equal(ball.passTarget, null);
+  assert.ok(passedFrames < 45, 'missed pass should release promptly after overshooting, took ' + passedFrames + ' frames');
+});
+
+test('high passPower players (Sae) are capped and connect cleanly to a moving teammate', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const sae = new Player(200, 400, 'red', 'hero', 'sae', 'MID');
+  const shidou = new Player(650, 400, 'red', 'hero', 'shidou', 'FWD');
+  shidou.vx = 0;
+  shidou.vy = 3;
+  runtime.G.players = [sae, shidou];
+  ball.owner = sae;
+  ball.state = 'owned';
+  sae.hasBall = true;
+
+  const power = sae.getPassPower(shidou);
+  assert.ok(power <= 22, 'field pass speed must be capped at 22, got ' + power);
+  assert.equal(sae.doPass(shidou), true);
+
+  let frames = 0;
+  while (frames < 120 && !ball.owner) {
+    shidou.x += shidou.vx;
+    shidou.y += shidou.vy;
+    ball.update(1 / 60);
+    frames++;
+  }
+  assert.equal(ball.owner, shidou, 'Sae pass should connect cleanly to a moving teammate');
+  assert.ok(frames < 90, 'Sae pass should arrive promptly, took ' + frames + ' frames');
+});
+
+test('a lofted pass lands softly and is claimed without bouncing over the receiver to orbit', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const target = new Player(540, 400, 'blue', 'hero', 'nagi', 'FWD');
+  const defender = new Player(320, 400, 'red', 'hero', 'aiku', 'DEF');
+  runtime.G.players = [passer, target, defender];
+  ball.owner = passer;
+  ball.state = 'owned';
+  passer.hasBall = true;
+
+  assert.equal(passer.doPass(target, false, { passType: 'lofted' }), true);
+  let maxZ = 0;
+  let frames = 0;
+  while (frames < 180 && !ball.owner) {
+    ball.update(1 / 60);
+    maxZ = Math.max(maxZ, ball.z);
+    frames++;
+    assert.notEqual(ball.owner, defender, 'lofted pass must clear the defender');
+  }
+  assert.ok(maxZ > 15, 'lofted pass must arc in the air');
+  assert.equal(ball.owner, target, 'lofted pass must be claimed cleanly by the receiver');
+  assert.ok(frames < 100, 'lofted pass must settle promptly, took ' + frames + ' frames');
+});
+
+test('Hiori Cold Pass locks onto the receiver without orbiting or ping-ponging overhead', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const hiori = new Player(200, 400, 'blue', 'hero', 'hiori', 'MID');
+  const target = new Player(600, 400, 'blue', 'hero', 'isagi', 'FWD');
+  runtime.G.players = [hiori, target];
+  ball.owner = hiori;
+  ball.state = 'owned';
+  hiori.hasBall = true;
+
+  assert.equal(hiori.useAbility(), true);
+  assert.equal(ball.state, 'pass');
+  assert.equal(ball.passTarget, target);
+  assert.equal(ball.perfectHoming, true);
+
+  let frames = 0;
+  while (frames < 120 && !ball.owner) {
+    ball.update(1 / 60);
+    frames++;
+  }
+  assert.equal(ball.owner, target, 'Hiori Cold Pass must be received cleanly');
+  assert.ok(frames < 90, 'Hiori Cold Pass must arrive promptly without orbiting, took ' + frames + ' frames');
+});
+
+test('Hiori Cold Pass keeps pursuit speed and reaches a sprinting receiver', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const hiori = new Player(200, 400, 'blue', 'hero', 'hiori', 'MID');
+  const chigiri = new Player(700, 400, 'blue', 'hero', 'chigiri', 'FWD');
+  chigiri.isHuman = true;
+  runtime.G.players = [hiori, chigiri];
+  ball.owner = hiori;
+  ball.state = 'owned';
+  hiori.hasBall = true;
+
+  assert.equal(hiori.useAbility(), true);
+  let frames = 0;
+  while (frames < 120 && !ball.owner) {
+    chigiri.x += 4.2;
+    ball.update(1 / 60);
+    frames++;
+  }
+  assert.equal(ball.owner, chigiri, 'Hiori Cold Pass must catch up to a sprinting receiver');
+  assert.ok(frames < 90, 'Hiori Cold Pass should arrive promptly, took ' + frames + ' frames');
+});
+
+test('lofted pass stays crisp and stores landing coordinates for the receiver AI', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(100, 400, 'blue', 'hero', 'isagi', 'MID');
+  const target = new Player(550, 400, 'blue', 'hero', 'rin', 'FWD');
+  const defender = new Player(325, 400, 'red', 'hero', 'aiku', 'DEF');
+  runtime.G.players = [passer, target, defender];
+  ball.owner = passer;
+  ball.state = 'owned';
+  passer.hasBall = true;
+
+  assert.equal(passer.doPass(target, true, { passType: 'lofted' }), true);
+  assert.ok(Number.isFinite(ball.passLandingX) && Number.isFinite(ball.passLandingY), 'lofted pass must record landing coordinates');
+
+  let maxZ = 0;
+  let frames = 0;
+  while (frames < 90 && !ball.owner) {
+    ball.update(1 / 60);
+    maxZ = Math.max(maxZ, ball.z);
+    frames++;
+  }
+  assert.equal(ball.owner, target, 'lofted pass must be claimed cleanly by target');
+  assert.ok(maxZ < 85, 'normal lofted pass should stay crisp instead of soaring 130-200px high, got ' + maxZ.toFixed(1));
+  assert.ok(frames <= 45, 'normal lofted pass should arrive promptly, took ' + frames + ' frames');
+});
+
+test('pass lead calculation clamps aim point inside field bounds near touchlines', () => {
+  const runtime = createRuntime();
+  const { Ball, Player } = createEntityClasses(runtime);
+  const ball = new Ball();
+  runtime.G.ball = ball;
+  const passer = new Player(constants.FIELD.x + 600, constants.FIELD.y + 200, 'blue', 'hero', 'isagi', 'MID');
+  const winger = new Player(constants.FIELD.x + 900, constants.FIELD.y + 60, 'blue', 'hero', 'chigiri', 'FWD');
+  winger.vx = 0;
+  winger.vy = -12; // sprinting straight toward top touchline
+  runtime.G.players = [passer, winger];
+  ball.owner = passer;
+  ball.state = 'owned';
+  passer.hasBall = true;
+
+  assert.equal(passer.doPass(winger, false, { ignoreLane: true }), true);
+  assert.ok(ball.vy < 0, 'pass should still lead upward toward the winger');
+  const speed = Math.hypot(ball.vx, ball.vy);
+  const dirY = ball.vy / speed;
+  const expectedTopY = constants.FIELD.y + constants.PLAYER_R;
+  const angleToClampedTop = Math.sin(Math.atan2(expectedTopY - passer.y, winger.x - passer.x));
+  assert.ok(dirY >= angleToClampedTop - 0.05, 'pass aim must not lead outside the top touchline');
+});
+

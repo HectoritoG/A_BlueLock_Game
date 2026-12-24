@@ -168,15 +168,35 @@
         }
         jKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
         if (distance > jMaxDist * jDeadzone) {
+          keys['_mX'] = dx / jMaxDist;
+          keys['_mY'] = dy / jMaxDist;
           keys['_mW'] = dy < -8;
           keys['_mS'] = dy > 8;
           keys['_mA'] = dx < -8;
           keys['_mD'] = dx > 8;
         } else {
+          keys['_mX'] = 0;
+          keys['_mY'] = 0;
           keys['_mW'] = false;
           keys['_mS'] = false;
           keys['_mA'] = false;
           keys['_mD'] = false;
+        }
+      }
+
+      function resetJoystickForEvent(e) {
+        for (const t of e.changedTouches) {
+          if (t.identifier === jTouchId) {
+            jTouchId = null;
+            if (jKnob) jKnob.style.transform = 'translate(-50%,-50%)';
+            keys['_mX'] = 0;
+            keys['_mY'] = 0;
+            keys['_mW'] = false;
+            keys['_mS'] = false;
+            keys['_mA'] = false;
+            keys['_mD'] = false;
+            break;
+          }
         }
       }
 
@@ -197,19 +217,8 @@
         }
       }, { passive: false });
 
-      registry.on(doc, 'touchend', e => {
-        for (const t of e.changedTouches) {
-          if (t.identifier === jTouchId) {
-            jTouchId = null;
-            if (jKnob) jKnob.style.transform = 'translate(-50%,-50%)';
-            keys['_mW'] = false;
-            keys['_mS'] = false;
-            keys['_mA'] = false;
-            keys['_mD'] = false;
-            break;
-          }
-        }
-      });
+      registry.on(doc, 'touchend', resetJoystickForEvent);
+      registry.on(doc, 'touchcancel', resetJoystickForEvent);
 
       function mobilePass() {
         if (isBlocked()) return;
@@ -282,7 +291,14 @@
       function addBtnHandler(id, fn) {
         const el = doc.getElementById(id);
         if (!el) return;
-        registry.on(el, 'touchstart', e => { e.preventDefault(); fn(); }, { passive: false });
+        registry.on(el, 'touchstart', e => {
+          e.preventDefault();
+          if (el.classList) el.classList.add('pressed');
+          fn();
+        }, { passive: false });
+        const release = () => { if (el.classList) el.classList.remove('pressed'); };
+        registry.on(el, 'touchend', release);
+        registry.on(el, 'touchcancel', release);
       }
 
       addBtnHandler('btnPass', mobilePass);
@@ -296,10 +312,19 @@
 
       const shootBtn = doc.getElementById('btnShoot');
       if (shootBtn) {
-        registry.on(shootBtn, 'touchstart', e => { e.preventDefault(); mobileShootStart(); }, { passive: false });
-        registry.on(shootBtn, 'touchend', e => { e.preventDefault(); mobileShootRelease(); }, { passive: false });
+        registry.on(shootBtn, 'touchstart', e => {
+          e.preventDefault();
+          if (shootBtn.classList) shootBtn.classList.add('pressed');
+          mobileShootStart();
+        }, { passive: false });
+        registry.on(shootBtn, 'touchend', e => {
+          e.preventDefault();
+          if (shootBtn.classList) shootBtn.classList.remove('pressed');
+          mobileShootRelease();
+        }, { passive: false });
         registry.on(shootBtn, 'touchcancel', e => {
           e.preventDefault();
+          if (shootBtn.classList) shootBtn.classList.remove('pressed');
           if (sendRemote('shootCancel')) return;
           const p = getActivePlayer();
           if (p) p.cancelShotCharge();

@@ -211,30 +211,34 @@ test('normal mode rosters keep their original lineups', () => {
 });
 
 test('story-only gameplay triggers are gated so normal matches stay isolated', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'main.js'), 'utf8');
+  const aiCtrl = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'systems', 'ai-controller.js'), 'utf8');
+  const storyUi = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'ui', 'story.js'), 'utf8');
   const entities = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'entities.js'), 'utf8');
-  assert.match(html, /function getEffectiveDifficulty\(\)\{\s*return G\.storyMode \? STORY_DIFFICULTY : \(G\.difficulty \|\| 'normal'\);/);
-  assert.match(html, /if\(G\.storyMode && player\.activeCd <= 0 && player\.aiTimer <= 0 && player\.charKey\)\{/);
-  assert.match(html, /if\(player\.rivalKey === 'barou' \|\| player\.rivalKey === 'kunigami' \|\| player\.rivalKey === 'tokimitsu' \|\|/);
-  assert.match(html, /\(G\.storyMode && \(player\.charKey === 'barou' \|\| player\.charKey === 'kunigami' \|\| player\.charKey === 'tokimitsu'\)\)\)/);
-  assert.match(html, /G\.storyMode = !!match\.story;/);
-  assert.match(html, /if\(G\.storyMode && player\.team === 'blue' && !player\.hasBall && player\.activeCd <= 0/);
-  assert.match(html, /if\(G\.storyMode && player\.team === 'red' && player\.hasBall && player\.activeCd <= 0/);
-  assert.match(html, /\/\/ === STORY CHAPTER 6: U20 JAPÓN DEFENSIVE ABILITIES ===\s*\n\s*if\(G\.storyMode\)\{/);
+  const abilities = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'abilities', 'registry.js'), 'utf8');
+  assert.match(mainJs, /function getEffectiveDifficulty\(\)\{\s*return G\.storyMode \? STORY_DIFFICULTY : \(G\.difficulty \|\| 'normal'\);/);
+  assert.match(aiCtrl, /if\(G\.storyMode && player\.activeCd <= 0 && player\.aiTimer <= 0 && player\.charKey\)\{/);
+  assert.match(aiCtrl, /if\(player\.rivalKey === 'barou' \|\| player\.rivalKey === 'kunigami' \|\| player\.rivalKey === 'tokimitsu' \|\|/);
+  assert.match(aiCtrl, /\(G\.storyMode && \(player\.charKey === 'barou' \|\| player\.charKey === 'kunigami' \|\| player\.charKey === 'tokimitsu'\)\)\)/);
+  assert.match(mainJs, /G\.storyMode = !!match\.story;/);
+  assert.match(aiCtrl, /if\(G\.storyMode && player\.team === 'blue' && !player\.hasBall && player\.activeCd <= 0/);
+  assert.match(aiCtrl, /if\(G\.storyMode && player\.team === 'red' && player\.hasBall && player\.activeCd <= 0/);
+  assert.match(aiCtrl, /\/\/ === STORY CHAPTER 6: U20 JAPÓN DEFENSIVE ABILITIES ===\s*\n\s*if\(G\.storyMode\)\{/);
   // New hero and U20 rival ability branches must stay behind the story gate.
-  assert.match(entities, /G\.storyMode && this\.heroKey === 'karasu'/);
-  assert.match(entities, /G\.storyMode && this\.heroKey === 'niko'/);
-  assert.match(entities, /G\.storyMode && this\.rivalKey === 'neru'/);
-  assert.match(entities, /G\.storyMode && this\.rivalKey === 'darai'/);
-  assert.match(entities, /G\.storyMode && this\.rivalKey === 'niou'/);
-  assert.match(entities, /G\.storyMode && this\.rivalKey === 'kitsunezato'/);
-  assert.match(entities, /G\.storyMode && this\.rivalKey === 'sendou'/);
-  assert.match(entities, /G\.storyMode && this\.rivalKey === 'hayate'/);
+  assert.match(abilities, /G\.storyMode && this\.heroKey === 'karasu'/);
+  assert.match(abilities, /G\.storyMode && this\.heroKey === 'niko'/);
+  assert.match(abilities, /G\.storyMode && this\.rivalKey === 'neru'/);
+  assert.match(abilities, /G\.storyMode && this\.rivalKey === 'darai'/);
+  assert.match(abilities, /G\.storyMode && this\.rivalKey === 'niou'/);
+  assert.match(abilities, /G\.storyMode && this\.rivalKey === 'kitsunezato'/);
+  assert.match(abilities, /G\.storyMode && this\.rivalKey === 'sendou'/);
+  assert.match(abilities, /G\.storyMode && this\.rivalKey === 'hayate'/);
+  assert.ok(entities.includes('abilityRegistry.activate'), 'entities.js must delegate useAbility to abilityRegistry');
   // The half-time flow only exists for story matches with a second-half rival roster.
-  assert.match(html, /if\(G\.gameRunning && G\.storyMode && storyMatch && storyMatch\.redRivalsSecondHalf &&/);
-  assert.match(html, /function triggerStoryHalftime\(\)\{/);
-  assert.match(html, /function applyStoryHalftime\(lineupKeys, heroKey\)\{/);
-  assert.match(html, /if\(G\.halftimeModalOpen\) return;/);
+  assert.match(mainJs, /if\(G\.gameRunning && G\.storyMode && storyMatch && storyMatch\.redRivalsSecondHalf &&/);
+  assert.match(storyUi, /function triggerStoryHalftime\(\)\{/);
+  assert.match(storyUi, /function applyStoryHalftime\(lineupKeys, heroKey\)\{/);
+  assert.match(mainJs, /if\(G\.halftimeModalOpen\) return;/);
 });
 
 test('normal mode roster keeps the original Tokimitsu ability labels', () => {
@@ -244,26 +248,28 @@ test('normal mode roster keeps the original Tokimitsu ability labels', () => {
 });
 
 test('cancelling the chapter 6 lineup modal cannot leak story state into normal matches', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'main.js'), 'utf8');
+  const storyUi = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'ui', 'story.js'), 'utf8');
   // The menu cards must launch the match they render instead of trusting G.selectedMatch.
-  assert.match(html, /startGame\(hk, \{ matchId: matchId \}\)/);
+  assert.match(mainJs, /startGame\(hk, \{ matchId: matchId \}\)/);
   // Opening the lineup modal must not mutate the selected match/duration before confirm.
-  const storyStart = html.slice(html.indexOf('function startStoryChapter(matchId){'));
+  const storyStart = storyUi.slice(storyUi.indexOf('function startStoryChapter(matchId){'));
   const branch = storyStart.slice(storyStart.indexOf('if(match.lineupSelect){'), storyStart.indexOf('openLineupModal(match.id,'));
   assert.ok(branch.length > 0, 'chapter 6 lineup branch must exist');
   assert.doesNotMatch(branch, /G\.selectedMatch\s*=/, 'opening the lineup modal must not change G.selectedMatch');
   assert.doesNotMatch(branch, /G\.matchDuration\s*=/, 'opening the lineup modal must not change G.matchDuration');
   // Confirming still selects the story match right before kick off.
-  const confirm = html.slice(html.indexOf('function confirmLineupModal(){'), html.indexOf('function closeLineupModal(){'));
+  const confirm = storyUi.slice(storyUi.indexOf('function confirmLineupModal(){'), storyUi.indexOf('function closeLineupModal(){'));
   assert.match(confirm, /G\.selectedMatch = match\.id;/);
   assert.match(confirm, /if\(match\.duration\) G\.matchDuration = match\.duration;/);
   assert.match(confirm, /startGame\(heroKey, \{ matchId: match\.id,/);
 });
 
 test('normal menu launches ignore story-selected match and duration leftovers', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
-  const matchFn = html.match(/function getMenuMatchId\(\)\{[\s\S]*?\n\}/);
-  const durationFn = html.match(/function getMenuMatchDuration\(\)\{[\s\S]*?\n\}/);
+  const mainJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'main.js'), 'utf8');
+  const formationEditorJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'ui', 'formation-editor.js'), 'utf8');
+  const matchFn = mainJs.match(/function getMenuMatchId\(\)\{[\s\S]*?\n  \}/);
+  const durationFn = mainJs.match(/function getMenuMatchDuration\(\)\{[\s\S]*?\n  \}/);
   assert.ok(matchFn && durationFn, 'menu match/duration helpers must exist');
   const build = doc => new Function(
     'MATCHES', 'MATCH_TIME', 'document',
@@ -287,31 +293,31 @@ test('normal menu launches ignore story-selected match and duration leftovers', 
   assert.equal(fallback.getMenuMatchDuration(), constants.MATCH_TIME);
   assert.equal(build(docFor('japan', 'nope')).getMenuMatchDuration(), constants.MATCH_TIME);
 
-  const openFormation = html.slice(
-    html.indexOf('function openFormationEditor(){'),
-    html.indexOf('function saveFormationEditor(){')
+  const openFormation = formationEditorJs.slice(
+    formationEditorJs.indexOf('function openFormationEditor()'),
+    formationEditorJs.indexOf('function saveFormationEditor()')
   );
   assert.match(openFormation, /const menuMatchId = getMenuMatchId\(\);/);
   assert.doesNotMatch(openFormation, /G\.selectedMatch/);
-  assert.match(html, /const matchDuration = \(startOptions\.matchDuration != null\)\s*\? startOptions\.matchDuration\s*: \(match\.story && match\.duration \? match\.duration : getMenuMatchDuration\(\)\);/);
-  assert.match(html, /startGame\(settings\.hostHero, \{ matchId: netMatchId, matchDuration: netDuration,/);
+  assert.match(mainJs, /const matchDuration = \(startOptions\.matchDuration != null\)\s*\? startOptions\.matchDuration\s*: \(match\.story && match\.duration \? match\.duration : getMenuMatchDuration\(\)\);/);
+  assert.match(mainJs, /startGame\(settings\.hostHero, \{ matchId: netMatchId, matchDuration: netDuration,/);
 });
 
 test('intercept and catch characters trigger their abilities on nearby loose balls', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
-  const aiku = html.slice(
-    html.indexOf('function checkAikuIntercept(){'),
-    html.indexOf('function checkDefensiveAbilities(){')
+  const aiCtrl = fs.readFileSync(path.join(__dirname, '..', 'public', 'game', 'systems', 'ai-controller.js'), 'utf8');
+  const aiku = aiCtrl.slice(
+    aiCtrl.indexOf('function checkAikuIntercept(){'),
+    aiCtrl.indexOf('function checkDefensiveAbilities(){')
   );
   assert.match(aiku, /if\(!G\.ball\.owner && \(G\.ball\.state === 'free' \|\| G\.ball\.state === 'pass'\) &&/);
-  assert.match(aiku, /p\.aiTimer <= 0 && dist\(p, G\.ball\) < 200 && Math\.random\(\) < 0\.18 \* abMult/);
+  assert.match(aiku, /p\.aiTimer <= 0 && dist\(p, G\.ball\) < 200 && rng\(\) < 0\.18 \* abMult/);
   const carrierStart = aiku.indexOf('if(G.ball.owner && G.ball.owner.team !== p.team');
   const carrierEnd = aiku.indexOf('// ...and when a loose ball is nearby');
   assert.ok(carrierStart >= 0 && carrierEnd > carrierStart);
   assert.doesNotMatch(aiku.slice(carrierStart, carrierEnd), /dist\(p, G\.ball\)/,
     'the loose-ball trigger must not be unreachable inside the carrier branch');
 
-  const storyTrigger = html.match(/\/\/ === STORY INTERCEPT\/CATCH LOOSE-BALL TRIGGERS[\s\S]*?for\(const p of G\.players\)\{\s*if\(p\.team !== 'red'/);
+  const storyTrigger = aiCtrl.match(/\/\/ === STORY INTERCEPT\/CATCH LOOSE-BALL TRIGGERS[\s\S]*?for\(const p of G\.players\)\{\s*if\(p\.team !== 'red'/);
   assert.ok(storyTrigger, 'story loose-ball trigger block must exist');
   const block = storyTrigger[0];
   assert.match(block, /if\(G\.storyMode && G\.ball\)\{/);
@@ -319,10 +325,12 @@ test('intercept and catch characters trigger their abilities on nearby loose bal
   assert.match(block, /else if\(p\.rivalKey === 'hayate'\)\{[\s\S]*?const looseNear = \(G\.ball\.state === 'free' \|\| G\.ball\.state === 'pass' \|\| G\.ball\.state === 'shot'\) &&\s*G\.ball\.z < 60 && dist\(p, G\.ball\) < 300;/);
 });
 
-test('bluelock.html script cache-busting version is consistent', () => {
+test('bluelock.html script and stylesheet cache-busting version is consistent', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bluelock.html'), 'utf8');
-  const versions = [...html.matchAll(/<script src="\.\/game\/[^"]+\?v=([^"]+)"><\/script>/g)].map(m => m[1]);
-  assert.ok(versions.length > 10, 'expected the game scripts to be versioned');
-  assert.deepEqual([...new Set(versions)], ['20261222a']);
-  assert.match(html, /<span id="roomBuildLabel">20261222a<\/span>/);
+  const scriptVersions = [...html.matchAll(/<script src="\.\/game\/[^"]+\?v=([^"]+)"><\/script>/g)].map(m => m[1]);
+  const styleVersions = [...html.matchAll(/<link rel="stylesheet" href="\.\/game\/[^"]+\?v=([^"]+)">/g)].map(m => m[1]);
+  assert.ok(scriptVersions.length > 15, 'expected the game scripts to be versioned');
+  assert.ok(styleVersions.length >= 1, 'expected the game stylesheet to be versioned');
+  assert.deepEqual([...new Set([...scriptVersions, ...styleVersions])], ['20261223f']);
+  assert.match(html, /<span id="roomBuildLabel">20261223f<\/span>/);
 });

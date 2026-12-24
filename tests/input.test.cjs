@@ -158,3 +158,84 @@ test('setup registers keyboard listeners and cleanup removes them', () => {
   assert.equal(listeners.keydown.length, 0);
   assert.equal(listeners.keyup.length, 0);
 });
+
+test('mobile joystick sets 360-degree analog vector and resets on touchcancel', () => {
+  function makeEmitter(extra) {
+    const handlers = {};
+    return Object.assign({
+      handlers,
+      addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+      removeEventListener(type, fn) { handlers[type] = (handlers[type] || []).filter(h => h !== fn); },
+      emit(type, ev) { for (const fn of (handlers[type] || [])) fn(ev); }
+    }, extra || {});
+  }
+  const classes = new Set();
+  const btnPass = makeEmitter({
+    classList: {
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); }
+    }
+  });
+  const jArea = makeEmitter();
+  const jBase = {
+    getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; }
+  };
+  const jKnob = { style: { transform: '' } };
+  const canvas = makeEmitter();
+  const doc = makeEmitter({
+    getElementById(id) {
+      if (id === 'joystickArea') return jArea;
+      if (id === 'joystickBase') return jBase;
+      if (id === 'joystickKnob') return jKnob;
+      if (id === 'btnPass') return btnPass;
+      return null;
+    }
+  });
+  const win = makeEmitter();
+  const keys = {};
+  const player = createPlayer({ hasBall: true });
+  const input = createInput({
+    G: { gameRunning: true, paused: false, players: [] },
+    keys,
+    isMobile: true,
+    getActivePlayer: () => player,
+    dist: (a, b) => Math.hypot(a.x - b.x, a.y - b.y),
+    HEROES: {},
+    RIVALS: {},
+    canvas,
+    actions: {},
+    window: win,
+    document: doc
+  });
+
+  const cleanup = input.setup();
+
+  // Touch diagonal right-down (center is 50,50; jMaxDist is 43)
+  jArea.emit('touchstart', {
+    preventDefault() {},
+    changedTouches: [{ identifier: 7, clientX: 80, clientY: 70 }]
+  });
+  assert.ok(keys._mX > 0.65 && keys._mX < 0.75, `expected analog _mX around 0.70, got ${keys._mX}`);
+  assert.ok(keys._mY > 0.42 && keys._mY < 0.50, `expected analog _mY around 0.46, got ${keys._mY}`);
+  assert.equal(keys._mD, true);
+  assert.equal(keys._mS, true);
+  assert.equal(keys._mW, false);
+
+  // OS touch interruption (touchcancel) must reset joystick completely
+  doc.emit('touchcancel', {
+    changedTouches: [{ identifier: 7 }]
+  });
+  assert.equal(keys._mX, 0);
+  assert.equal(keys._mY, 0);
+  assert.equal(keys._mD, false);
+  assert.equal(keys._mS, false);
+  assert.equal(jKnob.style.transform, 'translate(-50%,-50%)');
+
+  // Action button toggles pressed state
+  btnPass.emit('touchstart', { preventDefault() {} });
+  assert.equal(classes.has('pressed'), true);
+  btnPass.emit('touchcancel', {});
+  assert.equal(classes.has('pressed'), false);
+
+  cleanup();
+});
